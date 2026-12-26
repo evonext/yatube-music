@@ -1,0 +1,3 @@
+target/
+lite/libs/
+tools/*.keystore

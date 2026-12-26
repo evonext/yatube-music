@@ -1,0 +1,887 @@
+// Меню профиля (в стиле Яндекс ID), страница настроек и экран входа по коду.
+
+import { Theme } from "theme.slint";
+import { Icons, Icon, Cover, NavCircle, PillButton, ScrollBar, Field } from "widgets.slint";
+import { T, App } from "state.slint";
+
+// Меню профиля — окно Яндекс ID оригинала (iframe yandex.ru/user-id): 320 в ширину,
+// пункты 44, подменю языка и темы всплывают поверх. Иконки сняты с самого окна, цвета — из его
+// CSS: подсветка пунктов в тёмной теме белая (#fafaff 14% и 10%), а не серо-голубая.
+component IdRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> active;
+    in property <color> ink;
+    callback clicked;
+    height: 44px;
+    border-radius: 12px;
+    background: ta.has-hover || active ? (Theme.dark ? #fafaff24 : #b4b8cc42) : transparent;
+    animate background { duration: App.motion ? 150ms : 0ms; }
+    Image { x: 16px; width: 24px; height: 24px; source: icon; colorize: ink; }
+    Text {
+        x: 56px;
+        text: root.text;
+        vertical-alignment: center;
+        font-size: 16px;
+        font-weight: 400;
+        color: ink;
+    }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Другой аккаунт или «Добавить»: буква в круге вместо значка.
+component AccountRow inherits Rectangle {
+    in property <string> letter;
+    in property <string> text;
+    in property <color> ink;
+    in property <bool> plain;
+    callback clicked;
+    height: 44px;
+    border-radius: 12px;
+    background: ta.has-hover ? (Theme.dark ? #fafaff24 : #b4b8cc42) : transparent;
+    animate background { duration: App.motion ? 150ms : 0ms; }
+    Rectangle {
+        x: 14px;
+        width: 28px;
+        height: 28px;
+        border-radius: 14px;
+        background: plain ? (Theme.dark ? #fafaff24 : #b4b8cc42) : #8341ef;
+        Text {
+            text: letter;
+            font-size: plain ? 20px : 15px;
+            font-weight: 500;
+            color: plain ? ink : #fff;
+        }
+    }
+    Text {
+        x: 56px;
+        width: parent.width - 72px;
+        text: root.text;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: 16px;
+        font-weight: 400;
+        color: ink;
+    }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PickRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> code;
+    in property <string> text;
+    in property <bool> selected;
+    in property <color> ink;
+    callback clicked;
+    height: 48px;
+    border-radius: 16px;
+    background: selected || ta.has-hover ? (Theme.dark ? #fafaff1a : #b4b8cc33) : transparent;
+    animate background { duration: App.motion ? 150ms : 0ms; }
+    if code == "": Image { x: 20px; width: 24px; height: 24px; source: icon; colorize: ink; }
+    if code != "": Text {
+        x: 20px;
+        text: code;
+        vertical-alignment: center;
+        font-size: 16px;
+        color: #8f8fa3;
+    }
+    Text {
+        x: code == "" ? 56px : 50px;
+        text: root.text;
+        vertical-alignment: center;
+        font-size: 16px;
+        font-weight: 400;
+        color: ink;
+    }
+    if selected: Image { x: parent.width - 44px; width: 24px; height: 24px; source: Icons.id-check; colorize: ink; }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Toggle inherits Rectangle {
+    in property <bool> on;
+    width: 32px;
+    height: 20px;
+    border-radius: 10px;
+    background: on ? #ffee00 : Theme.dark ? #ffffff1f : #00000012;
+    Rectangle {
+        x: on ? 14px : 2px;
+        y: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: on ? #000000 : Theme.dark ? #ffffff66 : #ffffffa3;
+        animate x { duration: App.motion ? 150ms : 0ms; }
+    }
+}
+
+export component AccountMenu inherits Rectangle {
+    property <color> ink: Theme.dark ? #ffffff : #262633;
+    // Как в Яндекс ID: окно — surface-elevated-0, подменю — surface-elevated-100. В тёмной
+    // теме подменю светлее окна, иначе его край сливается с пунктами под ним.
+    property <brush> bg: Theme.dark ? #1f1f24 : #ffffff;
+    property <brush> bg-sub: Theme.dark ? #3a3a42 : #ffffff;
+    // Место под аккаунты: до четырёх строк, дальше список листается.
+    property <length> rows: min(App.accounts.length, 4) * 44px;
+    property <length> add: rows + 57px;
+    property <string> lang-name: App.lang == "en" ? "English" : App.lang == "uz" ? "O‘zbek" : App.lang == "kk" ? "Қазақша" : "Русский";
+
+    function act(id: string) {
+        App.account-sub = -1;
+        App.account-action(id);
+    }
+
+    TouchArea {
+        clicked => {
+            App.account-open = false;
+            App.account-sub = -1;
+        }
+        scroll-event(e) => { accept }
+    }
+
+    box := Rectangle {
+        x: 28px;
+        y: root.height - 90px - self.height;
+        width: 320px;
+        height: 443px + add;
+        border-radius: 24px;
+        background: bg;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000033;
+        TouchArea {
+            clicked => { App.account-sub = -1; }
+        }
+
+        Image { x: 24px; y: 24px; width: 41px; height: 20px; source: Theme.dark ? Icons.id-logo-dark : Icons.id-logo; }
+        Rectangle {
+            x: 264px;
+            y: 24px;
+            width: 24px;
+            height: 24px;
+            Image { width: 24px; height: 24px; source: Icons.id-close; colorize: ink; }
+            TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => {
+                    App.account-open = false;
+                    App.account-sub = -1;
+                }
+            }
+        }
+
+        // Вместо «Войдите в аккаунт» — сам аккаунт.
+        Cover { x: 24px; y: 72px; width: 48px; height: 48px; round: true; source: App.avatar; }
+        Text {
+            x: 84px;
+            y: 72px;
+            width: 204px;
+            height: App.plus ? 28px : 48px;
+            text: App.login;
+            overflow: elide;
+            vertical-alignment: center;
+            font-size: 20px;
+            font-weight: 500;
+            color: ink;
+        }
+        if App.plus: Text {
+            x: 84px;
+            y: 100px;
+            text: T.t("Яндекс Плюс");
+            font-size: 14px;
+            color: #8f8fa3;
+        }
+
+        // Переключатель аккаунтов: остальные вошедшие и «Добавить».
+        Flickable {
+            x: 8px;
+            y: 136px;
+            width: 296px;
+            height: rows;
+            content-height: App.accounts.length * 44px;
+            for a[i] in App.accounts: AccountRow {
+                y: i * 44px;
+                width: 296px;
+                ink: ink;
+                letter: a.letter;
+                text: a.name;
+                clicked => { root.act("switch:" + a.uid); }
+            }
+        }
+        AccountRow { x: 8px; y: 136px + rows; width: 296px; ink: ink; plain: true; letter: "+"; text: T.t("Добавить аккаунт"); clicked => { root.act("add-account"); } }
+        Rectangle { x: 24px; y: 136px + rows + 52px; width: 264px; height: 1px; background: #b4b8cc47; }
+        IdRow { x: 8px; y: add + 144px; width: 296px; ink: ink; icon: Icons.id-account; text: T.t("Управление аккаунтом"); clicked => { root.act("account"); } }
+        IdRow { x: 8px; y: add + 188px; width: 296px; ink: ink; icon: Icons.id-settings; text: T.t("Настройки"); clicked => { root.act("settings"); } }
+        IdRow { x: 8px; y: add + 232px; width: 296px; ink: ink; icon: Icons.id-support; text: T.t("Чат с поддержкой"); clicked => { root.act("support"); } }
+        IdRow {
+            x: 8px;
+            y: add + 276px;
+            width: 296px;
+            ink: ink;
+            icon: Icons.id-language;
+            text: lang-name;
+            active: App.account-sub == 0;
+            clicked => { App.account-sub = App.account-sub == 0 ? -1 : 0; }
+        }
+        Rectangle { x: 24px; y: add + 329px; width: 264px; height: 1px; background: #b4b8cc47; }
+        IdRow {
+            x: 8px;
+            y: add + 339px;
+            width: 296px;
+            ink: ink;
+            icon: Icons.id-appearance;
+            text: T.t("Внешний вид");
+            active: App.account-sub == 1;
+            clicked => { App.account-sub = App.account-sub == 1 ? -1 : 1; }
+        }
+        // Своё, в Яндекс ID такого нет: просили держать под рукой, а не в настройках.
+        IdRow {
+            x: 8px;
+            y: add + 383px;
+            width: 296px;
+            ink: ink;
+            icon: Icons.explicit;
+            text: T.t("Треки 18+");
+            clicked => { root.act("explicit"); }
+            Toggle { x: parent.width - 16px - self.width; on: App.allow-explicit; }
+        }
+
+        if App.account-sub == 0: Rectangle {
+            x: 12px;
+            y: add + 276px - 10px - self.height;
+            width: 296px;
+            height: (App.translations ? 4 : 1) * 48px;
+            border-radius: 20px;
+            background: bg-sub;
+            drop-shadow-blur: 16px;
+            drop-shadow-offset-y: 2px;
+            drop-shadow-color: #00000033;
+            TouchArea { }
+            PickRow { y: 0; width: parent.width; ink: ink; code: "ru"; text: "Русский"; selected: App.lang == "ru"; clicked => { root.act("lang:ru"); } }
+            PickRow { y: 48px; visible: App.translations; width: parent.width; ink: ink; code: "en"; text: "English"; selected: App.lang == "en"; clicked => { root.act("lang:en"); } }
+            PickRow { y: 96px; visible: App.translations; width: parent.width; ink: ink; code: "uz"; text: "O‘zbek"; selected: App.lang == "uz"; clicked => { root.act("lang:uz"); } }
+            PickRow { y: 144px; visible: App.translations; width: parent.width; ink: ink; code: "kk"; text: "Қазақша"; selected: App.lang == "kk"; clicked => { root.act("lang:kk"); } }
+        }
+        if App.account-sub == 1: Rectangle {
+            x: 12px;
+            y: add + 339px - 4px - self.height;
+            width: 296px;
+            height: 3 * 48px;
+            border-radius: 20px;
+            background: bg-sub;
+            drop-shadow-blur: 16px;
+            drop-shadow-offset-y: 2px;
+            drop-shadow-color: #00000033;
+            TouchArea { }
+            PickRow { y: 0; width: parent.width; ink: ink; icon: Icons.id-appearance; text: T.t("Всегда светлый"); selected: App.theme-mode == "light"; clicked => { root.act("theme:light"); } }
+            PickRow { y: 48px; width: parent.width; ink: ink; icon: Icons.id-dark; text: T.t("Всегда тёмный"); selected: App.theme-mode == "dark"; clicked => { root.act("theme:dark"); } }
+            PickRow { y: 96px; width: parent.width; ink: ink; icon: Icons.id-system; text: T.t("Как в системе"); selected: App.theme-mode != "light" && App.theme-mode != "dark"; clicked => { root.act("theme:system"); } }
+        }
+    }
+}
+
+// Пункт настроек: заголовок 16/700, подпись 12/500, справа переключатель или стрелка.
+component SettingItem inherits Rectangle {
+    in property <string> title;
+    in property <string> desc;
+    in property <bool> toggle;
+    in property <bool> on;
+    // Просто подпись к тому, что ниже.
+    in property <bool> plain;
+    callback clicked;
+    height: toggle || plain ? (desc != "" ? 42px : 24px) : (desc != "" ? 54px : 32px);
+    property <length> ty: toggle || plain ? 0px : 4px;
+    Text {
+        x: 0;
+        y: ty;
+        width: parent.width - 60px;
+        height: 24px;
+        text: title;
+        vertical-alignment: center;
+        font-size: 16px;
+        font-weight: 700;
+        color: Theme.controls-color-primary-text-enabled-variant;
+    }
+    if desc != "": Text {
+        x: 0;
+        y: ty + (toggle || plain ? 24px : 28px);
+        width: parent.width - 40px;
+        height: 18px;
+        text: desc;
+        overflow: elide;
+        font-size: 12px;
+        font-weight: 500;
+        color: Theme.controls-color-primary-text-enabled;
+    }
+    if toggle: Toggle { x: parent.width - 32px; on: on; }
+    if !toggle && !plain: Icon { x: parent.width - 24px; source: Icons.arrow-right; size: 24px; colorize: Theme.controls-color-primary-text-enabled; }
+    if !plain: TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Вариант режима работы: кружок выбора, название и подпись.
+component ModeOption inherits Rectangle {
+    in property <string> title;
+    in property <string> desc;
+    in property <bool> selected;
+    callback clicked;
+    height: 42px;
+    Rectangle {
+        x: 0;
+        y: 2px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: selected ? Theme.controls-color-primary-default-enabled : transparent;
+        border-width: selected ? 0 : 2px;
+        border-color: Theme.controls-color-primary-text-enabled;
+        if selected: Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #000000; }
+    }
+    Text {
+        x: 32px;
+        y: 0;
+        width: parent.width - 32px;
+        height: 24px;
+        text: title;
+        vertical-alignment: center;
+        font-size: 16px;
+        font-weight: 700;
+        color: Theme.controls-color-primary-text-enabled-variant;
+    }
+    Text {
+        x: 32px;
+        y: 24px;
+        width: parent.width - 32px;
+        height: 18px;
+        text: desc;
+        overflow: elide;
+        font-size: 12px;
+        font-weight: 500;
+        color: Theme.controls-color-primary-text-enabled;
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Ручка от 0 до 200%: название слева, значение справа. Двойной щелчок возвращает 100%.
+component TuneSlider inherits Rectangle {
+    in property <string> title;
+    in-out property <float> value;
+    callback released;
+    height: 40px;
+    Text {
+        x: 0;
+        y: 0;
+        text: title;
+        font-size: 14px;
+        font-weight: 500;
+        color: Theme.controls-color-primary-text-enabled-variant;
+    }
+    Text {
+        x: parent.width - self.width;
+        y: 0;
+        text: round(value * 100) + "%";
+        font-size: 14px;
+        font-weight: 500;
+        color: Theme.controls-color-primary-text-enabled;
+    }
+    Rectangle {
+        x: 0;
+        y: 28px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.dark ? #ffffff1f : #0000001f;
+        Rectangle {
+            x: 0;
+            width: thumb.x + 8px;
+            border-radius: 2px;
+            background: Theme.controls-color-primary-default-enabled;
+        }
+    }
+    thumb := Rectangle {
+        x: clamp(value / 2, 0, 1) * (parent.width - 16px);
+        y: 22px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.controls-color-primary-default-enabled;
+        border-width: ta.has-hover || ta.pressed ? 0px : 2px;
+        border-color: #00000033;
+    }
+    ta := TouchArea {
+        y: 18px;
+        height: 24px;
+        mouse-cursor: MouseCursor.pointer;
+        function put() { root.value = round(clamp((self.mouse-x - 8px) / (self.width - 16px), 0, 1) * 40) / 20; }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                self.put();
+            } else if e.kind != PointerEventKind.move {
+                root.released();
+            }
+        }
+        moved => { self.put(); }
+        double-clicked => {
+            root.value = 1;
+            root.released();
+        }
+    }
+}
+
+component TuneChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    height: 32px;
+    width: label.preferred-width + 28px;
+    border-radius: 16px;
+    background: selected ? Theme.controls-color-primary-default-enabled : Theme.dark ? #ffffff1f : #00000012;
+    label := Text {
+        text: root.text;
+        font-size: 14px;
+        font-weight: 500;
+        color: selected ? #000000 : Theme.controls-color-primary-text-enabled-variant;
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    flick := Flickable {
+        content-height: list.y + list.preferred-height + 40px;
+        if App.can-back: NavCircle {
+            x: 24px;
+            y: 24px;
+            icon: Icons.arrow-left-small;
+            clicked => { App.go-back(); }
+        }
+        Text {
+            x: App.can-back ? 72px : 24px;
+            y: 24px;
+            height: 32px;
+            text: T.t("Настройки");
+            vertical-alignment: center;
+            font-family: "YS Music Headline";
+            font-size: Theme.font-size-headline-xl;
+            font-weight: 700;
+            color: Theme.controls-color-primary-text-enabled-variant;
+        }
+        list := VerticalLayout {
+            x: 24px;
+            y: 116px;
+            width: 482px;
+            spacing: 36px;
+            alignment: start;
+            SettingItem { title: T.t("Очистить память"); clicked => { App.setting("clear"); } }
+            SettingItem { title: T.t("Горячие клавиши"); clicked => { App.shortcuts-open = true; } }
+            SettingItem {
+                title: T.t("Эквалайзер");
+                desc: App.eq-on ? T.t("Включен") : T.t("Выключен");
+                clicked => { App.eq-open = true; }
+            }
+            VerticalLayout {
+                spacing: 16px;
+                Text {
+                    height: 24px;
+                    text: T.t("Режим работы");
+                    vertical-alignment: center;
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: Theme.controls-color-primary-text-enabled-variant;
+                }
+                ModeOption {
+                    title: T.t("Плавный");
+                    desc: T.t("Все анимации интерфейса");
+                    selected: App.motion;
+                    clicked => { App.setting("mode:smooth"); }
+                }
+                ModeOption {
+                    title: T.t("Лёгкий");
+                    desc: T.t("Без анимаций, меньше памяти");
+                    selected: !App.motion;
+                    clicked => { App.setting("mode:lite"); }
+                }
+            }
+            if App.motion: VerticalLayout {
+                spacing: 12px;
+                SettingItem {
+                    title: T.t("Фон «Моей волны»");
+                    desc: T.t("Дым под музыку или пятно, как у Яндекса");
+                    plain: true;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    TuneChip { text: T.t("Дымка"); selected: App.wave-smoke; clicked => { if !App.wave-smoke { App.setting("wave-smoke"); } } }
+                    TuneChip { text: T.t("Пятно"); selected: !App.wave-smoke; clicked => { if App.wave-smoke { App.setting("wave-smoke"); } } }
+                }
+            }
+            if !App.wave-smoke || !App.motion: SettingItem {
+                title: T.t("Движение волны");
+                desc: T.t("Пятно «Моей волны» откликается на музыку. Нагружает процессор");
+                toggle: true;
+                on: App.wave-motion;
+                clicked => { App.setting("wave-motion"); }
+            }
+            SettingItem {
+                title: T.t("Логарифмическая громкость");
+                desc: T.t("Громкость меняется ровнее на слух, тихие уровни настраиваются точнее");
+                toggle: true;
+                on: App.log-volume;
+                clicked => { App.setting("log-volume"); }
+            }
+            SettingItem {
+                title: T.t("Сводить треки, как диджей");
+                desc: T.t("Темп, доли и бас следующего трека подгоняются под текущий");
+                toggle: true;
+                on: App.dj;
+                clicked => { App.setting("dj"); }
+            }
+            if App.motion: SettingItem {
+                title: T.t("Дым в полноэкранном плеере");
+                desc: T.t("Живой дым за обложкой, бьёт под музыку");
+                toggle: true;
+                on: App.smoke;
+                clicked => { App.setting("smoke"); }
+            }
+            if App.motion && (App.smoke || App.wave-smoke): VerticalLayout {
+                spacing: 16px;
+                // Живой образец: ручки крутят, глядя на него. На паузе дымит под метроном.
+                Rectangle {
+                    height: 220px;
+                    border-radius: Theme.radius-size-m;
+                    clip: true;
+                    background: App.has-track ? App.tint : #2a2a2e;
+                    if App.smoke-place == 3: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: App.smoke-frame;
+                        image-fit: fill;
+                        image-rendering: pixelated;
+                    }
+                    Cover {
+                        width: 72px;
+                        height: 72px;
+                        radius: Theme.radius-size-s;
+                        background: #00000066;
+                        source: App.cover;
+                    }
+                }
+                TuneSlider { title: T.t("Густота"); value <=> App.smoke-density; released => { App.save-smoke(); } }
+                Text {
+                    text: T.t("На что реагирует");
+                    font-size: 14px;
+                    font-weight: 500;
+                    color: Theme.controls-color-primary-text-enabled-variant;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for name[i] in [T.t("Бас"), T.t("Голос"), T.t("Тарелки"), T.t("Всё"), T.t("Ни на что")]: TuneChip {
+                        text: name;
+                        selected: App.smoke-react == i;
+                        clicked => {
+                            App.smoke-react = i;
+                            App.save-smoke();
+                        }
+                    }
+                }
+                TuneSlider { title: T.t("Сила удара"); value <=> App.smoke-kick; released => { App.save-smoke(); } }
+                TuneSlider { title: T.t("Скорость"); value <=> App.smoke-speed; released => { App.save-smoke(); } }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for name[i] in [T.t("Цвет обложки"), T.t("Белый"), T.t("Радуга")]: TuneChip {
+                        text: name;
+                        selected: App.smoke-color == i;
+                        clicked => {
+                            App.smoke-color = i;
+                            App.save-smoke();
+                        }
+                    }
+                }
+            }
+            SettingItem {
+                title: T.t("Папка для скачивания");
+                desc: App.download-dir;
+                clicked => { App.setting("download-dir"); }
+            }
+            SettingItem {
+                title: T.t("Скачивать в FLAC");
+                desc: T.t("Без потерь, если у трека есть такая версия. Если нет, скачается MP3");
+                toggle: true;
+                on: App.download-flac;
+                clicked => { App.setting("download-flac"); }
+            }
+            SettingItem {
+                title: T.t("Свои файлы вместо зацензуренных");
+                desc: T.t("Только музыка, на которую есть права. Артист - Название.mp3");
+                toggle: true;
+                on: App.own-files;
+                clicked => { App.setting("own-files"); }
+            }
+            if App.own-files: SettingItem {
+                title: T.t("Папка своих файлов");
+                desc: App.own-dir;
+                clicked => { App.setting("own-dir"); }
+            }
+            SettingItem {
+                title: T.t("Окно YouTube Music");
+                desc: T.t("Вход в аккаунт и сам плеер. Закрыть окно можно, музыка не остановится");
+                clicked => { App.setting("youtube"); }
+            }
+            VerticalLayout {
+                spacing: 8px;
+                Text {
+                    text: T.t("YouTube Music: что искать сначала");
+                    font-size: 14px;
+                    font-weight: 500;
+                    color: Theme.controls-color-primary-text-enabled-variant;
+                }
+                for pair[row] in [[T.t("Трек → видео → Яндекс"), T.t("Видео → трек → Яндекс")], [T.t("Трек → Яндекс"), T.t("Видео → Яндекс")]]: HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for name[i] in pair: TuneChip {
+                        text: name;
+                        selected: App.youtube-order == row * 2 + i;
+                        clicked => { App.set-youtube-order(row * 2 + i); }
+                    }
+                }
+            }
+            if !App.linux: SettingItem {
+                title: T.t("Расширения для окна YouTube Music");
+                desc: T.t("Открыть папку. Сюда кладут расширения Chrome: папкой, .zip или .crx");
+                clicked => { App.setting("extensions"); }
+            }
+            for e in App.extensions: VerticalLayout {
+                spacing: 12px;
+                SettingItem {
+                    title: e.name;
+                    desc: T.t("Версия ") + e.version;
+                    toggle: true;
+                    on: e.on;
+                    clicked => { App.setting("extension:" + e.folder); }
+                }
+                if e.on && e.options != "": HorizontalLayout {
+                    alignment: start;
+                    TuneChip { text: T.t("Настройки"); clicked => { App.setting("extension-page:" + e.folder + "/" + e.options); } }
+                }
+            }
+            if App.extensions.length > 0: Text {
+                width: 482px;
+                text: T.t("Расширение видит всё на странице, и вход в Google тоже. Ставь только те, которым доверяешь.");
+                wrap: word-wrap;
+                font-size: 12px;
+                font-weight: 500;
+                color: Theme.controls-color-primary-text-enabled;
+            }
+            SettingItem {
+                title: T.t("Без оригинала");
+                desc: T.t("Треки с отметкой «Тут цензура» и те, для которых файл пропал");
+                clicked => { App.setting("holes"); }
+            }
+            if App.hidden-blocks != "": SettingItem {
+                title: T.t("Вернуть скрытые блоки");
+                desc: App.hidden-blocks;
+                clicked => { App.setting("hidden-blocks"); }
+            }
+            SettingItem {
+                title: T.t("Меньше ИИ");
+                desc: T.t("В рекомендациях будет реже встречаться музыка, созданная с помощью ИИ");
+                toggle: true;
+                on: App.less-ai;
+                clicked => { App.setting("less-ai"); }
+            }
+            VerticalLayout {
+                spacing: 8px;
+                SettingItem {
+                    title: T.t("Статус в Discord");
+                    desc: App.discord-on && App.discord-status != "" ? App.discord-status : T.t("Показывать в профиле Discord, что вы слушаете");
+                    toggle: true;
+                    on: App.discord-on;
+                    clicked => { App.setting("discord"); }
+                }
+                // Частая причина «у меня видно, у друзей нет» — выключенная настройка Discord,
+                // а не приложение: подсказываем, где её включить.
+                if App.discord-on: Text {
+                    text: T.t("Если статус не видят другие, включите «Делиться активностью» в настройках Discord");
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    font-weight: 500;
+                    color: Theme.controls-color-primary-text-enabled;
+                }
+            }
+            SettingItem {
+                title: App.linux ? T.t("Запускать вместе с системой") : T.t("Запускать вместе с Windows");
+                desc: App.linux ? T.t("Приложение откроется при входе в систему") : T.t("Приложение откроется в трее, без окна");
+                toggle: true;
+                on: App.autostart;
+                clicked => { App.setting("autostart"); }
+            }
+            SettingItem {
+                title: T.t("Выйти из аккаунта");
+                desc: App.login;
+                clicked => { App.setting("logout"); }
+            }
+            SettingItem {
+                title: T.t("Обновляться самой");
+                desc: T.t("Новая версия скачается в фоне и включится после перезапуска");
+                toggle: true;
+                on: App.auto-update;
+                clicked => { App.setting("auto-update"); }
+            }
+            SettingItem {
+                title: T.t("Проверить обновления");
+                desc: App.update-status != "" ? App.update-status : T.t("Сейчас версия ") + App.version;
+                clicked => { App.setting("update"); }
+            }
+            SettingItem {
+                title: T.t("О приложении");
+                desc: App.app-name + " · " + T.t("Версия ") + App.version;
+                clicked => { App.about-open = true; }
+            }
+        }
+    }
+    ScrollBar {
+        content-y <=> flick.content-y;
+        content-height: flick.content-height;
+    }
+}
+
+// Вход: код устройства для ya.ru/device. Окно поверх приложения, пока нет токена.
+export component LoginScreen inherits Rectangle {
+    background: Theme.background-color-primary-enabled-basic;
+    property <brush> ink: Theme.controls-color-primary-text-enabled-variant;
+    property <brush> ink2: Theme.controls-color-primary-text-enabled;
+    property <float> appear: App.motion ? 0 : 1;
+    opacity: appear;
+    init => { appear = 1; }
+    animate appear { duration: App.motion ? 300ms : 0ms; easing: ease-out; }
+    TouchArea { }
+
+    card := VerticalLayout {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.preferred-height) / 2 + (1 - root.appear) * 16px;
+        width: 440px;
+        spacing: 0;
+        alignment: start;
+        Rectangle {
+            height: 40px;
+            Image {
+                x: (parent.width - self.width) / 2;
+                height: 32px;
+                source: Theme.dark ? Icons.logo-dark : Icons.logo;
+            }
+        }
+        Rectangle { height: 32px; }
+        Text {
+            text: T.t("Войдите в Яндекс Музыку");
+            horizontal-alignment: center;
+            font-family: "YS Music Headline";
+            font-size: Theme.font-size-headline-xl;
+            font-weight: 700;
+            color: root.ink;
+        }
+        Rectangle { height: 12px; }
+        Text {
+            text: App.login-code == "" ? T.t("Нужен аккаунт Яндекса. Код для входа появится через пару секунд")
+                : T.t("Откройте ya.ru/device в браузере на компьютере или телефоне и введите код");
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            font-size: Theme.font-size-label-l;
+            font-weight: 500;
+            color: root.ink2;
+        }
+        Rectangle { height: 32px; }
+        Rectangle {
+            height: 96px;
+            border-radius: Theme.radius-size-xl;
+            background: Theme.controls-color-secondary-default-enabled;
+            if App.login-code == "" && App.login-error == "": Text {
+                text: "• • •";
+                font-size: 32px;
+                font-weight: 700;
+                color: root.ink2;
+            }
+            if App.login-code != "": HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                for ch in App.login-code-chars: Rectangle {
+                    width: 40px;
+                    Text {
+                        text: ch;
+                        font-family: "YS Music Headline";
+                        font-size: 44px;
+                        font-weight: 700;
+                        color: root.ink;
+                    }
+                }
+            }
+            if App.login-code == "" && App.login-error != "": Text {
+                x: 16px;
+                width: parent.width - 32px;
+                text: App.login-error;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                font-size: Theme.font-size-label-m;
+                font-weight: 500;
+                color: root.ink2;
+            }
+        }
+        Rectangle { height: 24px; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            if App.login-code != "": PillButton {
+                primary: true;
+                text: T.t("Открыть ya.ru/device");
+                clicked => { App.login-open(); }
+            }
+            if App.login-code != "": PillButton {
+                text: T.t("Скопировать код");
+                clicked => { App.login-copy(); }
+            }
+            if App.login-code == "" && App.login-error != "": PillButton {
+                primary: true;
+                text: T.t("Получить новый код");
+                clicked => { App.login-start(); }
+            }
+            if App.login-cancel: PillButton {
+                text: T.t("Отмена");
+                clicked => { App.account-action("login-cancel"); }
+            }
+        }
+        Rectangle { height: 20px; }
+        if App.login-code != "": Text {
+            text: T.t("Ждём подтверждения. Код действует 5 минут");
+            horizontal-alignment: center;
+            font-size: Theme.font-size-label-s;
+            font-weight: 500;
+            color: root.ink2;
+        }
+    }
+
+    // Чтобы было видно, что это не официальное приложение: то же имя Яндекс покажет на ya.ru/device.
+    Text {
+        y: parent.height - self.height - 24px;
+        width: parent.width;
+        text: App.app-name + " · неофициальный клиент";
+        horizontal-alignment: center;
+        font-size: Theme.font-size-label-s;
+        font-weight: 500;
+        color: root.ink2;
+    }
+}

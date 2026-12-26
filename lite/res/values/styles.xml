@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="App" parent="@android:style/Theme.Holo.NoActionBar">
+        <item name="android:windowBackground">@color/back</item>
+    </style>
+    <color name="back">#0E0B16</color>
+</resources>

@@ -1,0 +1,90 @@
+:root { --h: 265; --s: 45%; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b0911; color: #fff; font: 400 30px/1.3 "SamsungOne", "Roboto", "Noto Sans", sans-serif; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+#smoke { position: absolute; width: 1920px; height: 1080px; }
+
+/* Плеер. Обложка стоит там, откуда идёт дым: место считает app.js. */
+#stage { position: absolute; left: 0; top: 0; width: 1920px; text-align: center; transition: transform .5s cubic-bezier(.3, 0, .1, 1); }
+#art { position: absolute; left: 740px; top: 170px; width: 440px; height: 440px; }
+#cover { width: 100%; height: 100%; border-radius: 20px; object-fit: cover; box-shadow: 0 20px 80px rgba(0, 0, 0, .5); transition: opacity .3s; }
+#cover.none { opacity: 0; }
+#mark { position: absolute; left: 16px; bottom: 16px; padding: 4px 16px; border-radius: 20px; background: rgba(0, 0, 0, .7); font-size: 22px; display: none; }
+.original #mark { display: block; }
+#title { position: absolute; left: 460px; top: 646px; width: 1000px; font-size: 54px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
+#artists { position: absolute; left: 460px; top: 716px; width: 1000px; font-size: 34px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 18px rgba(0, 0, 0, .7); }
+.words #stage { transform: translateX(-430px); }
+.words #title, .words #artists { left: 560px; width: 800px; }
+
+#lyrics { position: absolute; left: 1010px; top: 130px; width: 820px; height: 640px; overflow: hidden; opacity: 0; transition: opacity .4s; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 80%, transparent); }
+.words #lyrics { opacity: 1; }
+#lines { transition: transform .5s cubic-bezier(.3, 0, .1, 1); }
+#lines p { padding: 10px 0; font-size: 40px; font-weight: 700; line-height: 1.25; opacity: .4; text-shadow: 0 2px 20px rgba(0, 0, 0, .6); transition: opacity .3s; }
+#lines p.at { opacity: 1; }
+
+#deck { position: absolute; left: 0; bottom: 0; width: 1920px; height: 290px; padding-top: 60px; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); transition: opacity .5s; }
+.idle #deck { opacity: 0; }
+#seek { position: relative; margin: 0 auto; width: 1160px; height: 62px; padding: 0 20px; border-radius: 16px; font-size: 24px; }
+#bar { position: absolute; left: 20px; right: 20px; top: 14px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+#done { height: 100%; width: 100%; background: #fff; transform-origin: left; transform: scaleX(0); }
+#seek span { position: absolute; top: 28px; opacity: .75; }
+#now { left: 20px; } #all { right: 20px; } #format { left: 0; right: 0; text-align: center; }
+#seek.on { background: rgba(255, 255, 255, .14); }
+#seek.on #bar { height: 12px; top: 12px; }
+#keys { display: flex; justify-content: center; align-items: center; margin-top: 18px; }
+#keys button + button { margin-left: 22px; }
+#keys button { width: 84px; height: 84px; border-radius: 50%; background: rgba(255, 255, 255, .12); display: flex; align-items: center; justify-content: center; transition: transform .15s; }
+#keys button.big { width: 104px; height: 104px; }
+#keys svg { width: 46%; fill: currentColor; }
+#keys .off { opacity: .45; }
+#keys .lit { color: #ff4d78; }
+#keys button.on { background: #fff; color: #14101f; transform: scale(1.12); }
+#keys button.on.lit { color: #e3154b; }
+.busy #keys .big svg { animation: beat 1s infinite alternate; }
+@keyframes beat { to { opacity: .3; } }
+
+/* Меню и страницы */
+#menu { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; background: rgba(8, 6, 14, .82); }
+nav { width: 470px; padding: 60px 40px; display: flex; flex-direction: column; }
+nav button + button { margin-top: 8px; }
+#brand { display: flex; align-items: center; font-size: 34px; font-weight: 700; margin: 0 0 34px 16px; }
+#brand img { margin-right: 18px; width: 74px; height: 61px; object-fit: contain; }
+nav button { text-align: left; padding: 18px 26px; border-radius: 18px; font-size: 32px; opacity: .75; }
+nav button.here { opacity: 1; background: rgba(255, 255, 255, .1); }
+nav button:last-child { margin-top: auto; }
+#page { flex: 1; height: 1080px; overflow: hidden; padding: 60px 70px 60px 30px; }
+#page h1 { font-size: 46px; margin-bottom: 26px; }
+#page .note { font-size: 28px; opacity: .7; margin: 14px 0; max-width: 1200px; }
+.row > * + * { margin-left: 24px; }
+.row { display: flex; align-items: center; width: 100%; padding: 12px 24px; border-radius: 18px; text-align: left; content-visibility: auto; contain-intrinsic-size: 1300px 100px; }
+.row img, .row .dot { width: 76px; height: 76px; border-radius: 10px; background: rgba(255, 255, 255, .08); object-fit: cover; flex: none; }
+.row .dot { border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; background: hsl(var(--h) var(--s) 40%); }
+.row div { flex: 1; min-width: 0; }
+.row b, .row i { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+.row b { font-size: 31px; font-weight: 600; }
+.row i { font-size: 25px; opacity: .7; }
+.row s { font-size: 25px; opacity: .7; text-decoration: none; flex: none; }
+.row.now b { color: hsl(var(--h) 90% 80%); }
+nav button.on, .row.on, #login button.on { background: #fff; color: #14101f; opacity: 1; }
+.row.on.now b { color: #14101f; }
+.set { justify-content: space-between; min-height: 92px; }
+.set b { flex: 1; }
+.set em { font-style: normal; font-size: 29px; }
+.set.on em::before { content: "◀  "; } .set.on em::after { content: "  ▶"; }
+#query { width: 100%; padding: 20px 28px; margin-bottom: 24px; border: 3px solid rgba(255, 255, 255, .25); border-radius: 18px; background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-size: 34px; outline: 0; }
+#query.on { border-color: #fff; }
+
+#login > * + * { margin-left: 130px; }
+#login { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 14, .8); }
+#login h1 { font-size: 60px; margin-bottom: 24px; }
+#login p { font-size: 32px; opacity: .85; min-height: 42px; }
+#login button { margin-top: 30px; padding: 16px 40px; border-radius: 40px; background: rgba(255, 255, 255, .14); }
+#code { font-size: 100px; font-weight: 700; letter-spacing: 14px; margin: 30px 0; min-height: 130px; }
+#login > img { width: 380px; height: 380px; border-radius: 24px; background: #fff; }
+
+#toast { position: absolute; left: 50%; top: 48px; transform: translate(-50%, 30px); max-width: 1400px; padding: 18px 36px; border-radius: 20px; background: rgba(20, 16, 31, .95); font-size: 28px; opacity: 0; transition: .3s; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* Под меню и входом плеер не виден: остаётся только дым. */
+#player { transition: opacity .25s; }
+.under #player, .entry #menu { opacity: 0; }

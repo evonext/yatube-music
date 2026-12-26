@@ -1,0 +1,161 @@
+// Дым под бас: фон «Моей волны» и плеера, его настройки. Кадры считает src/smoke.rs.
+
+import { T } from "common.slint";
+
+export global Smoke {
+    // Где дым включён: «Моя волна» и плеер.
+    in-out property <bool> wave: true;
+    in-out property <bool> player: true;
+    // Ручки, 1 — обычные. Цвет: 0 обложка, 1 белый, 2 переливается.
+    in-out property <float> density: 1;
+    in-out property <float> kick: 1;
+    in-out property <float> speed: 1;
+    in-out property <int> tint;
+    // На что откликается: бас, голос, верха, всё, ни на что.
+    in-out property <int> react;
+    in property <image> frame;
+    // Где он сейчас виден: 0 нигде, 1 «Моя волна», 2 плеер, 3 образец в настройках.
+    in-out property <int> place;
+    // Место, которое он занимает, и середина обложки с половиной её стороны.
+    in-out property <{w: length, h: length, x: length, y: length, half: length}> spot;
+    callback changed();
+}
+
+export component SmokeView inherits Image {
+    source: Smoke.frame;
+    image-fit: cover;
+    image-rendering: smooth;
+}
+
+component Slide inherits Rectangle {
+    in property <string> title;
+    in-out property <float> value;
+    height: 68px;
+    Text {
+        x: 0;
+        y: 6px;
+        text: title;
+        color: T.fg;
+        font-size: 16px;
+    }
+    Text {
+        x: parent.width - self.width;
+        y: 6px;
+        text: round(value * 100) + "%";
+        color: T.fg.with-alpha(0.48);
+        font-size: 16px;
+    }
+    Rectangle {
+        x: 0;
+        y: 45px;
+        height: 6px;
+        border-radius: 3px;
+        background: T.fg.with-alpha(0.14);
+        Rectangle {
+            x: 0;
+            width: thumb.x + 12px;
+            border-radius: 3px;
+            background: #ffd23f;
+        }
+    }
+    thumb := Rectangle {
+        x: clamp(value / 2, 0, 1) * (parent.width - 24px);
+        y: 36px;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: #ffd23f;
+    }
+    ta := TouchArea {
+        y: 28px;
+        height: 40px;
+        function put() { root.value = round(clamp((self.mouse-x - 12px) / (self.width - 24px), 0, 1) * 40) / 20; }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                self.put();
+            } else if e.kind != PointerEventKind.move {
+                Smoke.changed();
+            }
+        }
+        moved => { self.put(); }
+        double-clicked => {
+            root.value = 1;
+            Smoke.changed();
+        }
+    }
+}
+
+component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked;
+    min-width: label.preferred-width + 14px;
+    horizontal-stretch: 1;
+    height: 40px;
+    border-radius: 20px;
+    background: on ? #ffd23f : T.fg.with-alpha(0.12);
+    label := Text {
+        text: root.text;
+        font-size: 14px;
+        color: on ? #000 : T.fg;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+/// Живой образец и ручки. На паузе образец дымит под метроном.
+export component SmokeTune inherits VerticalLayout {
+    in property <image> cover;
+    in property <color> back;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-bottom: 12px;
+    spacing: 4px;
+    sample := Rectangle {
+        height: 200px;
+        border-radius: 16px;
+        clip: true;
+        background: back;
+        property <{w: length, h: length, x: length, y: length, half: length}> spot: {
+            w: self.width, h: self.height, x: self.width / 2, y: self.height / 2, half: 36px,
+        };
+        init => { Smoke.spot = self.spot; }
+        changed spot => { Smoke.spot = self.spot; }
+        SmokeView { width: 100%; height: 100%; }
+        Image {
+            width: 72px;
+            height: 72px;
+            source: cover;
+        }
+    }
+    Slide { title: "Густота"; value <=> Smoke.density; }
+    Slide { title: "Сила удара"; value <=> Smoke.kick; }
+    Slide { title: "Скорость"; value <=> Smoke.speed; }
+    Text {
+        text: "На что реагирует";
+        font-size: 15px;
+        color: T.fg.with-alpha(0.7);
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        for name[i] in ["Бас", "Голос", "Тарелки", "Всё", "Ничего"]: Chip {
+            text: name;
+            on: Smoke.react == i;
+            clicked => {
+                Smoke.react = i;
+                Smoke.changed();
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        padding-top: 8px;
+        for name[i] in ["Цвет обложки", "Белый", "Радуга"]: Chip {
+            text: name;
+            on: Smoke.tint == i;
+            clicked => {
+                Smoke.tint = i;
+                Smoke.changed();
+            }
+        }
+    }
+}

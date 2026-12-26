@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>YaTube Music</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<canvas id="smoke"></canvas>
+<audio id="audio" preload="auto"></audio>
+
+<main id="player">
+    <div id="stage">
+        <div id="art"><img id="cover" alt=""><div id="mark">оригинал</div></div>
+        <div id="title"></div>
+        <div id="artists"></div>
+    </div>
+    <div id="lyrics"><div id="lines"></div></div>
+    <div id="deck">
+        <div id="seek" class="f"><div id="bar"><div id="done"></div></div><span id="now">0:00</span><span id="format"></span><span id="all">0:00</span></div>
+        <div id="keys">
+            <button class="f" data-do="menu"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg></button>
+            <button class="f" data-do="dislike"><svg viewBox="0 0 24 24"><path d="M15 3H6c-.8 0-1.5.5-1.8 1.2l-3 7.100c-.1.2-.2.5-.2.7v2c0 1.1.9 2 2 2h6.300l-.9 4.600v.3c0 .4.2.8.4 1.100L10 23l6.6-6.600c.4-.4.6-.9.6-1.400V5c0-1.1-1-2-2.2-2zm4 0v12h4V3z"/></svg></button>
+            <button class="f" data-do="prev"><svg viewBox="0 0 24 24"><path d="M6 5h2.500v14H6zm4 7 9 7V5z"/></svg></button>
+            <button class="f big" data-do="toggle"><svg viewBox="0 0 24 24"><path id="playicon" d="M7 4v16l13-8z"/></svg></button>
+            <button class="f" data-do="next"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.500zM5 19l9-7-9-7z"/></svg></button>
+            <button class="f" data-do="like"><svg viewBox="0 0 24 24"><path d="M12 21.3 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.100C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.500c0 3.8-3.4 6.9-8.6 11.500z"/></svg></button>
+            <button class="f" data-do="lyrics"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></svg></button>
+        </div>
+    </div>
+</main>
+
+<aside id="menu" hidden>
+    <nav>
+        <div id="brand"><img src="icon.png" alt="">YaTube Music</div>
+        <button class="f" data-tab="wave">Моя волна</button>
+        <button class="f" data-tab="likes">Мне нравится</button>
+        <button class="f" data-tab="lists">Плейлисты</button>
+        <button class="f" data-tab="search">Поиск</button>
+        <button class="f" data-tab="accounts">Аккаунты</button>
+        <button class="f" data-tab="settings">Настройки</button>
+        <button class="f" data-tab="exit">Выйти из приложения</button>
+    </nav>
+    <section id="page"></section>
+</aside>
+
+<div id="login" hidden>
+    <div>
+        <h1>Вход в Яндекс</h1>
+        <p>Наведи камеру телефона на код или открой <b>ya.ru/device</b><br>и введи там:</p>
+        <div id="code"></div>
+        <p id="wait"></p>
+        <button class="f" data-do="cancel">Отмена</button>
+    </div>
+    <img src="qr.svg" alt="ya.ru/device">
+</div>
+
+<div id="toast"></div>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<script src="js/version.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

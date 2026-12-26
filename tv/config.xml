@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://yatube.local/YaTubeTV" version="18.0.0" viewmodes="maximized">
+    <access origin="*" subdomains="true"/>
+    <tizen:application id="YaTubeTv01.YaTubeTV" package="YaTubeTv01" required_version="6.0"/>
+    <author>YaTube Music</author>
+    <content src="index.html"/>
+    <tizen:content-security-policy>default-src * 'self' data: blob:; script-src * 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; style-src * 'self' 'unsafe-inline'; object-src 'none'</tizen:content-security-policy>
+    <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+    <icon src="icon.png"/>
+    <name>YaTube Music</name>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="enable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

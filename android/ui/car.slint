@@ -1,0 +1,491 @@
+// Экран для машины: на магнитоле и планшете вместо волны и плеера телефона.
+// Всё главное крупно и на одном экране, без шторок и мелких подписей. Подробности (текст,
+// похожие, качество) — в обычном плеере: он открывается тапом по обложке.
+
+import { Icons, WheelCard, Now, Cover, SkipIcon, SourceRow, T } from "common.slint";
+
+/// Большая круглая кнопка. Зона касания шире круга, под пальцем заметная вспышка.
+export component CarButton inherits Rectangle {
+    in property <length> size: 80px;
+    in property <image> icon;
+    in property <length> icon-size: self.size * 0.42;
+    in property <color> tint: #fff;
+    in property <color> fill: transparent;
+    in property <color> fill-pressed: #ffffff3d;
+    // 0 картинка, 1 вперёд, -1 назад: иконок переключения в APK оригинала нет.
+    in property <int> skip;
+    in property <string> label;
+    callback clicked();
+    width: self.size;
+    height: self.size;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        width: parent.size;
+        height: parent.size;
+        border-radius: self.width / 2;
+        background: ta.pressed ? root.fill-pressed : root.fill;
+        animate background { duration: 90ms; }
+    }
+    if root.skip == 0: Image {
+        source: root.icon;
+        width: root.icon-size;
+        height: root.icon-size;
+        colorize: root.tint;
+    }
+    if root.skip != 0: SkipIcon {
+        width: root.icon-size;
+        height: root.icon-size;
+        forward: root.skip > 0;
+        fill: root.tint;
+    }
+    ta := TouchArea {
+        x: -8px;
+        y: -8px;
+        width: parent.width + 16px;
+        height: parent.height + 16px;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Главная кнопка: пока трек грузится, вместо значка мигают три точки.
+export component CarPlay inherits CarButton {
+    fill: #ff0;
+    fill-pressed: #d9d900;
+    tint: #000;
+    icon-size: Now.loading ? 0px : self.size * 0.42;
+    icon: Now.playing ? Now.icons.pause : Now.icons.play;
+    label: Now.playing ? "Пауза" : "Слушать";
+    clicked => { Now.play-pause(); }
+    if Now.loading: HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        alignment: center;
+        spacing: root.size * 0.07;
+        for i in 3: Rectangle {
+            property <float> wave: 0.5 + 0.5 * sin(360deg * mod(animation-tick() / 1ms - i * 160, 1000) / 1000);
+            y: (root.size - self.height) / 2;
+            width: root.size * 0.11;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: #000;
+            opacity: 0.25 + 0.75 * self.wave;
+        }
+    }
+}
+
+/// Перемотка: толстая полоса, попасть можно по всей высоте строки.
+component CarSeek inherits Rectangle {
+    height: 64px;
+    ta := TouchArea {
+        property <float> at: clamp(self.mouse-x / self.width, 0, 1);
+        property <float> shown: self.pressed ? self.at : clamp(Now.progress, 0, 1);
+        enabled: Now.has-track && !Now.loading;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up && e.button == PointerEventButton.left {
+                Now.seek(self.at);
+            }
+        }
+        Rectangle {
+            y: 14px;
+            height: ta.pressed ? 14px : 8px;
+            border-radius: self.height / 2;
+            background: #ffffff38;
+            clip: true;
+            animate height { duration: 90ms; }
+            Rectangle {
+                x: 0;
+                width: parent.width * ta.shown;
+                background: #fff;
+            }
+        }
+    }
+    Text {
+        x: 0;
+        y: 34px;
+        text: Now.position-text;
+        color: #ffffffb3;
+        font-size: 18px;
+    }
+    Text {
+        x: 0;
+        y: 34px;
+        width: parent.width;
+        text: Now.duration-text;
+        color: #ffffffb3;
+        font-size: 18px;
+        horizontal-alignment: right;
+    }
+}
+
+/// Плитка волны: обложка и название, вся плитка — одна кнопка.
+component WaveTile inherits Rectangle {
+    in property <WheelCard> card;
+    in property <bool> active;
+    callback clicked();
+    border-radius: 20px;
+    background: ta.pressed ? #ffffff47 : root.active ? #ffffff38 : #ffffff1c;
+    animate background { duration: 90ms; }
+    Rectangle {
+        x: 12px;
+        width: 64px;
+        height: 64px;
+        border-radius: root.card.round ? 32px : 12px;
+        clip: true;
+        background: #ffffff24;
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.card.cover;
+            image-fit: cover;
+        }
+    }
+    Text {
+        x: 90px;
+        y: 0;
+        width: parent.width - 102px;
+        height: parent.height;
+        text: root.card.name;
+        color: root.active ? #ff0 : #fff;
+        font-size: 19px;
+        font-weight: 600;
+        wrap: word-wrap;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component CarHome inherits Rectangle {
+    in property <Icons> icons;
+    in property <[WheelCard]> wheel;
+    callback play-wheel(int);
+    callback open-player();
+
+    property <bool> wide: root.width > root.height;
+    property <length> pad: 28px;
+    property <length> top: max(20px, root.safe-top + 8px);
+    in property <length> safe-top;
+    property <length> strip-h: 88px;
+    property <length> strip-y: root.height - root.strip-h - 20px;
+    // Место над плитками волн.
+    property <length> room: root.strip-y - root.top - 20px;
+    // Кнопки, перемотка и подписи занимают снизу 330 px: обложке в портрете — остальное.
+    property <length> art: root.wide
+        ? clamp(min(root.room, root.width * 0.39), 160px, 460px)
+        : clamp(min(root.width - 2 * root.pad, root.room - 356px - root.switch-h), 140px, 560px);
+    property <length> art-x: root.wide ? root.pad : (root.width - root.art) / 2;
+    // Переключатель источника: лёжа над подписями, стоя над обложкой.
+    property <length> switch-h: 54px;
+    property <length> art-y: root.wide ? root.top + (root.room - root.art) / 2 : root.top + root.switch-h;
+    property <length> info-x: root.wide ? root.art-x + root.art + 36px : root.pad;
+    property <length> info-w: root.width - root.info-x - root.pad;
+    // Блок справа стоит по центру обложки.
+    property <length> info-h: 336px;
+    property <length> info-y: root.wide ? root.top + root.switch-h + max(0px, (root.room - root.info-h - root.switch-h) / 2) : root.art-y + root.art + 16px;
+
+    // Волна под экраном цветная: затемнение держит белый текст читаемым и днём, и ночью.
+    background: root.wide
+        ? @linear-gradient(90deg, #00000073 0%, #000000a6 55%, #000000a6 100%)
+        : @linear-gradient(180deg, #00000066 0%, #000000a6 55%, #000000a6 100%);
+
+    // Провести по обложке или названию — сменить трек: можно не целясь.
+    swipe := SwipeGestureHandler {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.wide ? root.strip-y : root.info-y + 100px;
+        enabled: Now.has-track;
+        property <length> shift: self.swiping ? clamp(self.current-position.x - self.pressed-position.x, -160px, 160px) : 0px;
+        // Ниже подписи — перемотка и кнопки, у них свои касания.
+        handle-swipe-left: self.pressed-position.y < root.info-y + 100px || self.pressed-position.x < root.info-x - 20px;
+        handle-swipe-right: self.pressed-position.y < root.info-y + 100px || self.pressed-position.x < root.info-x - 20px;
+        swiped => {
+            if self.current-position.x - self.pressed-position.x < -70px {
+                Now.next();
+            } else if self.current-position.x - self.pressed-position.x > 70px {
+                Now.prev();
+            }
+        }
+
+        Rectangle {
+            x: root.art-x + swipe.shift;
+            y: root.art-y;
+            width: root.art;
+            height: root.art;
+            border-radius: 28px;
+            drop-shadow-blur: 32px;
+            drop-shadow-offset-y: 10px;
+            drop-shadow-color: #00000080;
+            background: Now.has-track ? Now.bg : #ffffff1f;
+            animate x { duration: swipe.swiping ? 0ms : 180ms; easing: ease-out; }
+            Rectangle {
+                border-radius: 28px;
+                clip: true;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: Now.cover-big.width > 0 ? Now.cover-big : Now.cover;
+                    image-fit: cover;
+                }
+                if !Now.has-track: Image {
+                    width: parent.width * 0.5;
+                    height: self.width;
+                    source: root.icons.tab-wave;
+                    colorize: #ff0;
+                }
+            }
+            TouchArea {
+                clicked => {
+                    if Now.has-track {
+                        root.open-player();
+                    } else {
+                        Now.play-pause();
+                    }
+                }
+            }
+        }
+
+        // Откуда музыка и что играет.
+        HorizontalLayout {
+            x: root.info-x;
+            y: root.info-y;
+            width: root.info-w;
+            height: 26px;
+            spacing: 10px;
+            alignment: start;
+            Text {
+                text: Now.source;
+                color: #ffffffa6;
+                font-size: 18px;
+                font-weight: 500;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            if Now.format != "" && !Now.loading && Now.has-track: Rectangle {
+                // Ширина по числу символов: Skia на Android запоминает ширину первой строки.
+                width: Now.format.character-count * 8.2px + 20px;
+                border-radius: 13px;
+                background: Now.uncensor == 1 ? #16a34a : #ffffff2e;
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: Now.format;
+                    color: #fff;
+                    font-size: 14px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        Text {
+            x: root.info-x;
+            y: root.info-y + 28px;
+            width: root.info-w;
+            height: 48px;
+            text: Now.has-track ? Now.title : "Моя волна";
+            color: #fff;
+            font-family: "YS Music Headline";
+            font-size: 38px;
+            font-weight: 800;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text {
+            x: root.info-x;
+            y: root.info-y + 76px;
+            width: root.info-w;
+            height: 32px;
+            text: Now.has-track ? Now.artists : Now.status != "" ? Now.status : "Нажмите «Слушать»";
+            color: #ffffffcc;
+            font-size: 24px;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+    }
+
+    SourceRow {
+        x: root.wide ? root.info-x : 0;
+        y: root.wide ? root.info-y - root.switch-h : root.top;
+        width: root.wide ? root.info-w : root.width;
+        zoom: 1.2;
+    }
+
+    CarSeek {
+        x: root.info-x;
+        y: root.info-y + 120px;
+        width: root.info-w;
+    }
+
+    // Пять кнопок, самые нужные — крупнее и в середине.
+    HorizontalLayout {
+        property <length> gap: clamp((root.info-w - 404px) / 4, 4px, 28px);
+        x: root.info-x + (root.info-w - self.width) / 2;
+        y: root.info-y + 184px;
+        width: 404px + 4 * self.gap;
+        height: 112px;
+        spacing: self.gap;
+        CarButton {
+            y: 24px;
+            size: 64px;
+            icon-size: 34px;
+            icon: root.icons.dislike;
+            tint: #ffffffcc;
+            label: "Не нравится";
+            clicked => { Now.dislike(); }
+        }
+        CarButton {
+            y: 14px;
+            size: 84px;
+            skip: -1;
+            fill: #ffffff1f;
+            label: "Предыдущий трек";
+            clicked => { Now.prev(); }
+        }
+        CarPlay {
+            y: 2px;
+            size: 108px;
+        }
+        CarButton {
+            y: 14px;
+            size: 84px;
+            skip: 1;
+            fill: #ffffff1f;
+            label: "Следующий трек";
+            clicked => { Now.next(); }
+        }
+        CarButton {
+            y: 24px;
+            size: 64px;
+            icon-size: 34px;
+            icon: Now.liked ? root.icons.liked : root.icons.like;
+            tint: Now.liked ? #ff0 : #ffffffcc;
+            label: "Нравится";
+            clicked => { Now.like(); }
+        }
+    }
+    if Now.queue.length > 0 && Now.has-track: Text {
+        x: root.info-x;
+        y: root.info-y + 306px;
+        width: root.info-w;
+        height: 26px;
+        text: "Дальше: " + Now.queue[0].title + " — " + Now.queue[0].subtitle;
+        color: #ffffff99;
+        font-size: 18px;
+        overflow: elide;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    // Волны: листаются вбок. Подсвечена та, что играет.
+    Flickable {
+        x: 0;
+        y: root.strip-y;
+        width: root.width;
+        height: root.strip-h;
+        property <length> tile: 216px;
+        content-width: max(self.width, 2 * root.pad + root.wheel.length * (self.tile + 12px) - 12px);
+        content-height: self.height;
+        for card[i] in root.wheel: WaveTile {
+            x: root.pad + i * (parent.tile + 12px);
+            y: 0;
+            width: parent.tile;
+            height: root.strip-h;
+            card: card;
+            active: Now.has-track && (Now.pill == "" ? Now.source == card.name : Now.pill == card.name);
+            clicked => { root.play-wheel(i); }
+        }
+    }
+}
+
+/// Плашка внизу «Обзора» и «Коллекции»: те же крупные кнопки.
+export component CarBar inherits Rectangle {
+    in property <Icons> icons;
+    callback open();
+    height: 96px;
+    border-radius: 24px;
+    clip: true;
+    background: T.mini;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(Now.progress, 0, 1);
+        background: T.mini-fill;
+    }
+    Cover {
+        x: 12px;
+        width: 72px;
+        height: 72px;
+        radius: 14px;
+        source: Now.cover;
+    }
+    // Стоя место нужнее названию: лайк есть на главном экране.
+    property <bool> roomy: root.width > 700px;
+    property <length> buttons: 72px * 3 + 2 * 8px + 16px + (root.roomy ? 80px : 0px);
+    Text {
+        x: 100px;
+        y: 18px;
+        width: parent.width - 112px - root.buttons;
+        height: 32px;
+        text: Now.title;
+        color: T.fg;
+        font-size: 23px;
+        font-weight: 600;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    Text {
+        x: 100px;
+        y: 50px;
+        width: parent.width - 112px - root.buttons;
+        height: 26px;
+        text: Now.artists;
+        color: T.fg.with-alpha(0.6);
+        font-size: 18px;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    TouchArea {
+        width: parent.width - root.buttons;
+        x: 0;
+        clicked => { root.open(); }
+    }
+    HorizontalLayout {
+        x: parent.width - root.buttons;
+        y: 12px;
+        width: root.buttons;
+        height: 72px;
+        spacing: 8px;
+        padding-right: 16px;
+        if root.roomy: CarButton {
+            size: 72px;
+            icon: Now.liked ? root.icons.liked : root.icons.like;
+            tint: Now.liked ? #f5c400 : T.fg;
+            fill-pressed: T.fg.with-alpha(0.14);
+            label: "Нравится";
+            clicked => { Now.like(); }
+        }
+        CarButton {
+            size: 72px;
+            skip: -1;
+            tint: T.fg;
+            fill-pressed: T.fg.with-alpha(0.14);
+            label: "Предыдущий трек";
+            clicked => { Now.prev(); }
+        }
+        CarPlay {
+            size: 72px;
+        }
+        CarButton {
+            size: 72px;
+            skip: 1;
+            tint: T.fg;
+            fill-pressed: T.fg.with-alpha(0.14);
+            label: "Следующий трек";
+            clicked => { Now.next(); }
+        }
+    }
+}

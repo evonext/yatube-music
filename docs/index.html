@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YaTube Music: скачать</title>
+<meta name="description" content="Неофициальный плеер: Яндекс Музыка и YouTube Music. Windows, Android, Android ТВ, Samsung TV.">
+<link rel="icon" href="icon.png">
+<style>
+:root { color-scheme: dark; --ink: #f4eff7; --dim: #a99fb4; --pink: #ff4d78; --night: #0b0911; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--night); color: var(--ink); font: 400 17px/1.5 "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+#smoke { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: -1; opacity: .8; }
+main { max-width: 920px; margin: 0 auto; padding: 0 20px 80px; }
+header { min-height: 58vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 48px 0 32px; }
+header img { width: 148px; height: 148px; border-radius: 36px; box-shadow: 0 20px 80px rgba(0, 0, 0, .5); }
+h1 { margin-top: 28px; font-size: clamp(38px, 8vw, 64px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+header p { margin-top: 14px; max-width: 34em; color: #ddd3e4; text-wrap: balance; }
+.go { display: inline-block; margin-top: 26px; padding: 15px 34px; border-radius: 40px; background: #fff; color: #14101f; font-weight: 700; text-decoration: none; }
+.go:hover { background: var(--pink); color: #fff; }
+#ver { margin-top: 12px; font-size: 14px; color: var(--dim); min-height: 21px; }
+.list { border-radius: 26px; background: rgba(16, 12, 24, .82); overflow: hidden; }
+details + details { border-top: 1px solid rgba(255, 255, 255, .09); }
+summary { display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: center; padding: 20px 24px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary b { font-size: 20px; }
+summary span { grid-column: 1; color: var(--dim); font-size: 15px; }
+summary a { grid-column: 2; grid-row: 1 / 3; padding: 11px 22px; border-radius: 30px; background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+summary a:hover, .mine summary a { background: #fff; color: #14101f; }
+summary:hover b { color: #ff9db4; }
+details ol { padding: 0 24px 24px 44px; color: #d8cfe0; }
+details li { padding: 4px 0; }
+a { color: #ff9db4; }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; border-radius: 8px; }
+footer { margin-top: 36px; color: var(--dim); font-size: 14px; }
+footer p + p { margin-top: 8px; }
+@media (max-width: 560px) { summary { grid-template-columns: 1fr; } summary a { grid-column: 1; grid-row: auto; text-align: center; margin-top: 10px; } }
+</style>
+</head>
+<body>
+<canvas id="smoke" aria-hidden="true"></canvas>
+<main>
+<header>
+    <img src="icon.png" alt="">
+    <h1>YaTube Music</h1>
+    <p>Очередь собирает Яндекс, играет Яндекс или YouTube Music, а за обложкой дымит под музыку.</p>
+    <a class="go" id="go" href="#all">Выбрать устройство</a>
+    <div id="ver"></div>
+</header>
+<div class="list" id="all">
+<details id="windows">
+    <summary><b>Windows</b><span>10 и 11. Без установки и прав администратора</span><a href="https://github.com/evonext/yatube-music/releases/latest/download/YaTube-Music-Windows.zip">Скачать</a></summary>
+    <ol><li>Распакуй архив в любую свою папку.</li><li>Запусти <b>YaTube Music.exe</b>. Если Windows покажет синее окно, нажми «Подробнее» и «Выполнить в любом случае».</li><li>Дальше обновляется само.</li></ol>
+</details>
+<details id="android">
+    <summary><b>Android</b><span>8 и новее, процессор 64 бита: почти любой телефон и планшет</span><a href="https://github.com/evonext/yatube-music/releases/latest/download/YaTube-Music-Android.apk">Скачать</a></summary>
+    <ol><li>Открой скачанный файл и разреши установку из этого источника.</li><li>Когда выйдет новая версия, приложение предложит обновиться.</li></ol>
+</details>
+<details id="lite">
+    <summary><b>Android, лёгкая версия</b><span>Для старья и магнитол: с Android 4.0, без дыма и YouTube</span><a href="https://github.com/evonext/yatube-music/releases/latest/download/YaTube-Music-Lite.apk">Скачать</a></summary>
+    <ol><li>В настройках безопасности разреши неизвестные источники.</li><li>Открой скачанный файл.</li></ol>
+</details>
+<details id="androidtv">
+    <summary><b>Android ТВ и приставки</b><span>С Android 5, любой процессор, управление с пульта</span><a href="https://github.com/evonext/yatube-music/releases/latest/download/YaTube-Music-AndroidTV.apk">Скачать</a></summary>
+    <ol><li>Поставь «Send files to TV» на телефон и на телевизор, отправь файл и открой его на телевизоре.</li><li>Или принеси файл на флешке и открой файловым менеджером.</li><li>Вход: наведи телефон на код и введи буквы с экрана.</li></ol>
+</details>
+<details id="samsung">
+    <summary><b>Samsung TV</b><span>С 2021 года (Tizen 6). Ставится с телефона</span><a href="https://github.com/evonext/yatube-music/releases/latest/download/YaTube-Music-Samsung.wgt">Скачать</a></summary>
+    <ol><li>Поставь на телефон <a href="https://github.com/Apps2Samsung/Apps2Samsung/releases/latest">Apps2Samsung</a>, файл с <b>-android.apk</b> на конце.</li><li>На телевизоре открой «Приложения», набери 12345, включи Developer mode и впиши адрес телефона. Выключи и включи телевизор.</li><li>В Apps2Samsung выбери телевизор и скачанный файл. Один раз понадобится аккаунт Samsung.</li><li>Дальше начинка обновляется сама.</li></ol>
+</details>
+</div>
+<footer>
+    <p>Неофициальный проект для своих. Не связан с Яндексом, Google, YouTube и Samsung. Нужна своя подписка или аккаунт в этих сервисах.</p>
+    <p>Основа: <a href="https://github.com/SpolzerMod/yamusic-rs">yamusic-rs</a> от SpolzerMod. Лицензия GPL-3.0, <a href="https://github.com/evonext/yatube-music">исходники</a>.</p>
+</footer>
+</main>
+<script src="smoke.js"></script>
+<script>
+// Кнопка сверху сразу под то устройство, с которого открыли.
+const ua = navigator.userAgent, old = (/Android (\d+)/.exec(ua) || [])[1];
+const mine = /Tizen/.test(ua) ? 'samsung' : /Android/.test(ua) ? (/TV|AFT|BRAVIA/.test(ua) ? 'androidtv' : +old < 8 ? 'lite' : 'android') : /Windows/.test(ua) ? 'windows' : '';
+if (mine) {
+    const d = document.getElementById(mine), go = document.getElementById('go');
+    d.classList.add('mine'); d.open = true;
+    go.href = d.querySelector('summary a').href;
+    go.textContent = 'Скачать: ' + d.querySelector('b').textContent;
+}
+fetch('https://raw.githubusercontent.com/evonext/yatube-music/main/version.json').then(r => r.json()).then(v => { document.getElementById('ver').textContent = `Версия ${v.version}`; }).catch(() => {});
+// Тот же дым, что в телевизоре; бьёт под метроном.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) try {
+    const s = new Smoke(document.getElementById('smoke'));
+    Object.assign(s.view, { cover: [960, 330, 150], tint: [342, 0.6], playing: true });
+    const step = now => { requestAnimationFrame(step); if (!document.hidden) s.frame(now, Math.exp(-(now / 1000 % 0.55) / 0.08)); };
+    requestAnimationFrame(step);
+} catch (e) { /* без дыма тоже можно */ }
+</script>
+</body>
+</html>
