@@ -1,43 +1,39 @@
 #!/bin/bash
-# Выложить версию: исходники, релиз с файлами и version.json, из которого приложения узнают о новом.
-# Всё уже собрано. FILES — папка с готовыми файлами, REPO — клон evonext/yatube-music, $1 — что нового.
+# Выложить версию: файлы веткой files-N, исходники и version.json, из которого приложения узнают
+# о новом. Всё уже собрано. FILES — папка с готовыми файлами, REPO — клон evonext/yatube-music,
+# $1 — что нового.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${FILES:?}" "${REPO:?}"
-NOTES="$1"
-NAME=evonext/yatube-music
 V=$(sed -n 's/^version = "\([0-9]*\).*/\1/p' Cargo.toml | head -1)
+cp target/tv/tv.json "$FILES/"
 [ "$(python3 -c "import json;print(json.load(open('target/tv/tv.json'))['version'])")" = "$V" ]
+export GIT_DIR="$REPO/.git"
+
+# Файлы — своей веткой без истории: исходники от них не пухнут, а адрес у каждой версии свой.
+export GIT_INDEX_FILE="$REPO/.git/files-index-$V"
+git --work-tree="$FILES" add -A
+C=$(git commit-tree "$(git write-tree)" -m "Файлы версии $V")
+git push -q origin "$C:refs/heads/files-$V"
+unset GIT_INDEX_FILE
+
+V=$V NOTES="$1" python3 - <<'PY'
+import hashlib, json, os, re
+v, d = int(os.environ['V']), os.environ['FILES']
+def about(name):
+    b = open(f'{d}/{name}', 'rb').read()
+    return {'url': f'https://raw.githubusercontent.com/evonext/yatube-music/files-{v}/{name}', 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
+names = {'windows': 'YaTube-Music.exe', 'android': 'YaTube-Music-Android.apk', 'lite': 'YaTube-Music-Lite.apk', 'androidtv': 'YaTube-Music-AndroidTV.apk', 'tv': 'tv.json'}
+json.dump({'version': v, 'notes': os.environ['NOTES'], 'files': {k: about(n) for k, n in names.items()}}, open('version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+for p in ('docs/index.html', 'README.md'):
+    s = open(p, encoding='utf-8').read()
+    open(p, 'w', encoding='utf-8').write(re.sub(r'files-\d+', f'files-{v}', s))
+PY
+cp tv/js/smoke.js docs/smoke.js
 
 # Папка сборки сама служит рабочей копией клона. Ключ подписи и собранное отсекает .gitignore.
-G() { git --git-dir="$REPO/.git" --work-tree=. "$@"; }
-mkdir -p dist
-cp target/tv/tv.json dist/tv.json
-G add -A
-! G ls-files | grep -iE 'keystore|\.jks$|\.p12$|^target/' || { echo "лишнее в репозитории" >&2; exit 1; }
-G commit -q -m "Версия $V" -m "$NOTES"
-G tag "v$V"
-G push -q origin HEAD:main "v$V"
-
-# Сначала файлы, и только потом version.json: иначе приложения пойдут за тем, чего ещё нет.
-ID=$(gh api "repos/$NAME/releases" -f tag_name="v$V" -f name="YaTube Music $V" -f body="$NOTES" --jq .id)
-for f in "$FILES"/*; do
-  gh api --method POST -H 'Content-Type: application/octet-stream' "https://uploads.github.com/repos/$NAME/releases/$ID/assets?name=$(basename "$f")" --input "$f" --jq '"\(.name) \(.size)"'
-done
-V=$V NOTES="$NOTES" FILES="$FILES" python3 - <<'PY'
-import hashlib, json, os
-v, d = int(os.environ['V']), os.environ['FILES']
-def about(path, url):
-    b = open(path, 'rb').read()
-    return {'url': url, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
-asset = lambda n: about(f'{d}/{n}', f'https://github.com/evonext/yatube-music/releases/download/v{v}/{n}')
-files = {
-    'windows': asset('YaTube-Music.exe'), 'android': asset('YaTube-Music-Android.apk'), 'lite': asset('YaTube-Music-Lite.apk'),
-    'androidtv': asset('YaTube-Music-AndroidTV.apk'), 'tv': about('dist/tv.json', f'https://raw.githubusercontent.com/evonext/yatube-music/v{v}/dist/tv.json'),
-}
-json.dump({'version': v, 'notes': os.environ['NOTES'], 'files': files}, open('version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
-PY
-G add version.json
-G commit -q -m "Объявить версию $V"
-G push -q origin HEAD:main
-echo "v$V выложена"
+git --work-tree=. add -A
+! git ls-files | grep -iE 'keystore|\.jks$|\.p12$|^target/' || { echo "лишнее в репозитории" >&2; exit 1; }
+git --work-tree=. commit -q -m "Версия $V" -m "$1"
+git push -q origin HEAD:main
+echo "версия $V выложена"

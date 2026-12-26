@@ -4,15 +4,15 @@
 
 Неофициальный плеер: очередь и рекомендации собирает Яндекс Музыка, а играет она сама или YouTube Music.
 
-**[Скачать](https://evonext.github.io/yatube-music/)** · [все файлы последней версии](https://github.com/evonext/yatube-music/releases/latest)
+**[Страница загрузок](https://evonext.github.io/yatube-music/)**: сама подскажет, какой файл нужен, и как его поставить.
 
-| Версия | Где работает | Обновление |
-|---|---|---|
-| Windows | 10 и 11, без установки и прав администратора | само, включается после перезапуска |
-| Android | 8 и новее, arm64 | предлагает сама, ставится одной кнопкой |
-| Лёгкая Android | с Android 4.0, старые телефоны и магнитолы | предлагает сама |
-| Android ТВ | с Android 5, любой процессор, пульт | предлагает сама |
-| Samsung TV | Tizen 6 и новее | начинка обновляется сама |
+| Версия | Скачать | Где работает | Обновление |
+|---|---|---|---|
+| Windows | [zip](https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-Windows.zip) | 10 и 11, без установки и прав администратора | само, включается после перезапуска |
+| Android | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-Android.apk) | 8 и новее, arm64 | предлагает сама, ставится одной кнопкой |
+| Лёгкая Android | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-Lite.apk) | с Android 4.0, старые телефоны и магнитолы | предлагает сама |
+| Android ТВ | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-AndroidTV.apk) | с Android 5, любой процессор, пульт | предлагает сама |
+| Samsung TV | [wgt](https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-Samsung.wgt) | Tizen 6 и новее, ставится через [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest) | начинка обновляется сама |
 
 ## Что умеет
 
