@@ -66,7 +66,7 @@ const Api = (() => {
 
     /** Код для ya.ru/device: user_code показать, device_code — для poll. */
     async function deviceCode() {
-        const v = await oauth('/device/code', { client_id: CLIENT.client_id, device_id: device, device_name: 'YaTube Music (TV)', scope: 'music:content music:read music:write' });
+        const v = await oauth('/device/code', { client_id: CLIENT.client_id, device_id: device, device_name: `YaTube Music (${window.WEB ? 'браузер' : 'TV'})`, scope: 'music:content music:read music:write' });
         if (!v.user_code) throw new Error(v.error_description || 'Яндекс не выдал код входа');
         return v;
     }

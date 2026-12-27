@@ -9,7 +9,6 @@ class Player {
         const tell = e => {
             if (e === 'ended') return this.next(true);
             this.loading = e === 'waiting';
-            if (e === 'playing') this.fails = 0;
             this.onchange();
         };
         for (const e of ['ended', 'playing', 'pause', 'waiting', 'durationchange']) tag.addEventListener(e, () => this.audio === tag && tell(e));
@@ -19,6 +18,8 @@ class Player {
         let was = 0, stuck = 0;
         setInterval(() => {
             // Пока трек качается, он не завис, а ждёт сеть.
+            // Удачей считаются только сыгранные секунды: иначе без колонок приложение перебирало бы треки без конца.
+            if (this.playing && this.time > 5) this.fails = 0;
             const t = this.time, tape = this.audio === this.mixer && this.mixer.last, mark = t + (tape ? tape.came : 0);
             stuck = this.on && !this.audio.paused && mark === was && this.sources ? stuck + 1 : 0;
             was = mark;
@@ -179,6 +180,9 @@ class Player {
         this.more();
         if (this.session) this.feedback(Api.event('trackStarted', t));
     }
+
+    /** Громкость 0…1. У телевизоров она своя, ручка есть только в расширении. */
+    loud(v) { this.tag.volume = v; this.mixer.loud(v); }
 
     /** Уровень звука для дыма. */
     level() { return this.audio === this.mixer ? this.mixer.level() : this.bass.level(this.time); }

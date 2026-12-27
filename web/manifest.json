@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "YaTube Music",
+  "description": "Моя волна, лайки, плейлисты и FLAC из Яндекс Музыки во вкладке, со сведением и дымом.",
+  "version": "0",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "YaTube Music", "default_icon": "icon.png" },
+  "permissions": ["declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["https://*.yandex.net/*", "https://*.yandex.ru/*", "https://raw.githubusercontent.com/*", "https://huggingface.co/*", "https://*.huggingface.co/*", "https://*.hf.co/*", "https://lrclib.net/*"],
+  "commands": {
+    "MediaPlayPause": { "suggested_key": { "default": "MediaPlayPause" }, "description": "Играть или пауза" },
+    "MediaNextTrack": { "suggested_key": { "default": "MediaNextTrack" }, "description": "Следующий трек" },
+    "MediaPrevTrack": { "suggested_key": { "default": "MediaPrevTrack" }, "description": "Предыдущий трек" }
+  }
+}

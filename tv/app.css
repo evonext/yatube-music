@@ -12,8 +12,8 @@ button { font: inherit; color: inherit; background: none; border: 0; outline: 0;
 #cover.none { opacity: 0; }
 #mark { position: absolute; left: 16px; bottom: 16px; padding: 4px 16px; border-radius: 20px; background: rgba(0, 0, 0, .7); font-size: 22px; display: none; }
 .original #mark { display: block; }
-#title { position: absolute; left: 460px; top: 646px; width: 1000px; font-size: 54px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 24px rgba(0, 0, 0, .6); }
-#artists { position: absolute; left: 460px; top: 716px; width: 1000px; font-size: 34px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 18px rgba(0, 0, 0, .7); }
+#title { position: absolute; left: 460px; top: 646px; width: 1000px; font-size: 54px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#artists { position: absolute; left: 460px; top: 716px; width: 1000px; font-size: 34px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .words #stage { transform: translateX(-430px); }
 .words #title, .words #artists { left: 560px; width: 800px; }
 

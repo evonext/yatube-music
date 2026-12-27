@@ -24,7 +24,7 @@ v, d = int(os.environ['V']), os.environ['FILES']
 def about(name):
     b = open(f'{d}/{name}', 'rb').read()
     return {'url': f'https://raw.githubusercontent.com/evonext/yatube-music/files-{v}/{name}', 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
-names = {'windows': 'YaTube-Music.exe', 'android': 'YaTube-Music-Android.apk', 'lite': 'YaTube-Music-Lite.apk', 'androidtv': 'YaTube-Music-AndroidTV.apk', 'tv': 'tv.json'}
+names = {'windows': 'YaTube-Music.exe', 'android': 'YaTube-Music-Android.apk', 'lite': 'YaTube-Music-Lite.apk', 'androidtv': 'YaTube-Music-AndroidTV.apk', 'tv': 'tv.json', 'chrome': 'YaTube-Music-Chrome.zip', 'firefox': 'YaTube-Music-Firefox.xpi'}
 only = os.environ.get('ONLY', '').split()
 before = json.load(open('version.json', encoding='utf-8'))['files']
 files = {k: {'version': v, **about(n)} for k, n in names.items() if not only or k in only}

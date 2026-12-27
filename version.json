@@ -1,18 +1,30 @@
 {
-  "version": 21,
-  "notes": "Строка текста песни больше не падает сверху вниз.",
+  "version": 22,
+  "notes": "Расширение для Chrome и Firefox. На Android ТВ дым больше не замирает. Название трека без тени.",
   "files": {
     "androidtv": {
-      "version": 21,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-21/YaTube-Music-AndroidTV.apk",
+      "version": 22,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-22/YaTube-Music-AndroidTV.apk",
       "size": 345836,
-      "sha256": "0ab5f1d54e9536c887f251393001632eb6766d0a397fbaa015f4b449faf8de12"
+      "sha256": "d96920c283ccb5e5c998daae3bb768c09c8e16afd7ca47498ca32f11ad2dba05"
     },
     "tv": {
-      "version": 21,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-21/tv.json",
-      "size": 176559,
-      "sha256": "265d50ac1a013b84d9b8b22b25064263262445e1239b25dd4ce456d775a2bd86"
+      "version": 22,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-22/tv.json",
+      "size": 178724,
+      "sha256": "c70c2e78c742b4ccac2a7a2a1a60e455dd9784a4d8ebeadeca6159b1f56f8ca6"
+    },
+    "chrome": {
+      "version": 22,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-22/YaTube-Music-Chrome.zip",
+      "size": 129651,
+      "sha256": "8bf7da377d71770152a798d1bb0b8b4ceee471eb51919900a99dbad1d3969266"
+    },
+    "firefox": {
+      "version": 22,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-22/YaTube-Music-Firefox.xpi",
+      "size": 129391,
+      "sha256": "44f05bdd54b249fd10b11fc5a1a46b63ae8798da63fa1e5d034c223bf8a1ca79"
     },
     "android": {
       "version": 20,

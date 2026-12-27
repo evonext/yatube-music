@@ -5,7 +5,8 @@ const COLORS = ['В тон обложки', 'Белый', 'Переливает�
 const REACT = ['Бас', 'Голос и мелодия', 'Тарелки', 'Вся музыка', 'Ни на что'];
 // Подобранную ступень качества дыма помним до следующей версии.
 const fit = Store.get('smokeFit', {}), fresh = () => { const c = el('canvas', { id: 'smoke' }); $('smoke').replaceWith(c); return c; };
-const smoke = new Veil(fresh, fit.v === VERSION ? fit.slow : 0, Store.get('smokeHome') === VERSION), player = new Player($('audio'));
+// Внутри приложений Android браузер такой холст не тянет: дым замирает, а то и страница падает.
+const smoke = new Veil(fresh, fit.v === VERSION ? fit.slow : 0, !!window.Host || Store.get('smokeHome') === VERSION), player = new Player($('audio'));
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Элемент: `el('b', {textContent}, ...дети)`. Чужие названия попадают в страницу только текстом. */
@@ -118,7 +119,8 @@ function tintOf(bits) {
 function showWords() {
     const on = words && lines.length > 0;
     document.body.classList.toggle('words', on);
-    smoke.view.cover = [on ? 530 : 960, 390, 220];
+    const cover = [on ? 530 : 960, 390, 220];
+    smoke.view.cover = window.WEB ? WEB.cover(cover) : cover;
     document.querySelector('[data-do=lyrics]').classList.toggle('off', !lines.length);
 }
 
@@ -298,14 +300,14 @@ function accounts(put) {
     const add = row('set', el('b', { textContent: 'Добавить аккаунт' })), out = row('set', el('b', { textContent: `Выйти из «${now.name}»` }));
     add.act = () => login();
     out.act = () => { Api.signOut(); player.reset(); if (Api.signedIn()) { menu(false); player.wave(); } else { $('menu').hidden = true; login(); } };
-    put(add, out, note('Лайки, плейлисты и волна у каждого свои. Вход хранится только на этом телевизоре.'));
+    put(add, out, note('Лайки, плейлисты и волна у каждого свои. Вход хранится только ' + (window.WEB ? 'в этом браузере.' : 'на этом телевизоре.')));
 }
 
 function settings(put) {
     put(el('h1', { textContent: 'Настройки' }));
     /** Строка с выбором: влево и вправо меняют значение. */
     const pick = (label, get, turn) => {
-        const em = el('em', { textContent: get() }), r = row('set', el('b', { textContent: label }), em);
+        const em = el('em', { textContent: get() }), r = row('set turn', el('b', { textContent: label }), em);
         r.turn = d => { turn(d); em.textContent = get(); };
         r.act = () => r.turn(1);
         put(r);
@@ -324,7 +326,7 @@ function settings(put) {
     fresh.act = () => { toast('Смотрю, что вышло…'); Update.check(true); };
     put(fresh);
     const s = smoke.stats, { broken, took } = player.mixer;
-    put(note((broken ? `Сведение не пошло: ${broken}. Играю по-простому. ` : took ? `Последний переход посчитан за ${took.toFixed(1)} с. ` : '') + (!smoke.works ? 'Видеочип этого телевизора дым не тянет. ' : s ? `Дым: ${s.fps} кадров в секунду, рывков ${s.late}%, худшая пауза ${s.worst} мс, чёткость ${4 - smoke.slow} из 4. ` : '') + 'YouTube на телевизоре нет, играет Яндекс. Неофициальная, на основе yamusic-rs (SpolzerMod), лицензия GPL-3.0.'));
+    put(note((broken ? `Сведение не пошло: ${broken}. Играю по-простому. ` : took ? `Последний переход посчитан за ${took.toFixed(1)} с. ` : '') + (!smoke.works ? 'Видеочип дым не тянет. ' : s ? `Дым: ${s.fps} кадров в секунду, рывков ${s.late}%, худшая пауза ${s.worst} мс, чёткость ${4 - smoke.slow} из 4. ` : '') + (window.WEB ? '' : 'YouTube на телевизоре нет, играет Яндекс. ') + 'Неофициальная, на основе yamusic-rs (SpolzerMod), лицензия GPL-3.0.'));
 }
 
 function tune() {
@@ -440,6 +442,8 @@ document.addEventListener('mousemove', wake);
 // Свернули — приложение засыпает вместе со звуком; вернулись — продолжаем.
 let resume = false;
 document.addEventListener('visibilitychange', () => {
+    // В браузере музыка играет и из соседней вкладки.
+    if (window.WEB) return;
     if (document.hidden) { resume = player.playing; if (resume) player.toggle(); } else if (resume) player.toggle();
 });
 

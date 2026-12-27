@@ -6,7 +6,7 @@ const Mix = MixCore();
 
 class Mixer {
     constructor() {
-        Object.assign(this, { ctx: null, tapes: new Map(), paused: true, cost: 6, took: 0, strikes: 0, broken: '', turn: {}, env: 0 });
+        Object.assign(this, { ctx: null, tapes: new Map(), paused: true, cost: 6, took: 0, volume: 1, strikes: 0, broken: '', turn: {}, env: 0 });
         /** О переменах: playing, waiting, pause, ended, turn (зазвучал следующий трек), error. */
         this.on = () => {};
         this.clear();
@@ -109,8 +109,10 @@ class Mixer {
         try { this.ctx = new Ctx({ latencyHint: 'playback', sampleRate: 44100 }); } catch (e) { this.ctx = new Ctx(); }
         const c = this.ctx;
         this.rate = c.sampleRate;
-        this.out = c.createGain();
-        this.out.connect(c.destination);
+        // Дым слушает звук до ручки громкости, а колонки — после.
+        this.out = c.createGain(); this.knob = c.createGain();
+        this.knob.gain.value = this.volume;
+        this.out.connect(this.knob); this.knob.connect(c.destination);
         // Ухо дыма: полоса звука, задержанная на столько же, на сколько опаздывают колонки.
         this.late = c.createDelay(1); this.high = c.createBiquadFilter(); this.low = c.createBiquadFilter(); this.ear = c.createAnalyser();
         this.high.type = 'highpass'; this.low.type = 'lowpass'; this.ear.fftSize = 1024;
@@ -118,6 +120,8 @@ class Mixer {
         this.wave = new Float32Array(1024);
         this.listen(this.react || 0);
     }
+
+    loud(v) { this.volume = v; if (this.ctx) this.knob.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
 
     /** На что откликается дым, см. `Bass.react`. */
     listen(react) {
@@ -235,13 +239,23 @@ class Mixer {
     /** Поручить счёт отдельному потоку, чтобы картинка не вставала. */
     ask(name, args, move) {
         if (!this.hand) {
-            const code = `const M=(${MixCore})();onmessage=e=>{const [id,name,args]=e.data;let r,bad;try{r=M[name](...args)}catch(x){bad=''+x}postMessage([id,r,bad],r&&r.l?[r.l.buffer,r.r.buffer]:[])}`;
-            const w = this.hand = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+            const code = () => `const Mix=(${MixCore})();({${String(Mixer.inside).replace(/^static /, '')}}).inside()`;
+            const w = this.hand = new Worker(window.WEB ? 'js/mix-worker.js' : URL.createObjectURL(new Blob([code()], { type: 'text/javascript' })));
             w.wait = new Map(); w.id = 0;
             w.onmessage = e => { const [id, r, bad] = e.data, [ok, no] = w.wait.get(id); w.wait.delete(id); bad ? no(new Error(bad)) : ok(r); };
             w.onerror = e => { w.wait.forEach(([, no]) => no(new Error(e.message || 'поток не запустился'))); w.wait.clear(); };
         }
         return new Promise((ok, no) => { const w = this.hand, id = ++w.id; w.wait.set(id, [ok, no]); w.postMessage([id, name, args], move); });
+    }
+
+    /** Это выполняется уже в потоке. */
+    static inside() {
+        onmessage = e => {
+            const [id, name, args] = e.data;
+            let r, bad;
+            try { r = Mix[name](...args); } catch (x) { bad = '' + x; }
+            postMessage([id, r, bad], r && r.l ? [r.l.buffer, r.r.buffer] : []);
+        };
     }
 
     /** Отрезок трека двумя массивами: `at` — с какого он отсчёта. */
