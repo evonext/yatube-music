@@ -1,24 +1,24 @@
 {
-  "version": 20,
-  "notes": "На телевизорах дым больше не спотыкается о текст песни: он рисуется в своём потоке. На Android изменилось только само обновление.",
+  "version": 21,
+  "notes": "Строка текста песни больше не падает сверху вниз.",
   "files": {
+    "androidtv": {
+      "version": 21,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-21/YaTube-Music-AndroidTV.apk",
+      "size": 345836,
+      "sha256": "0ab5f1d54e9536c887f251393001632eb6766d0a397fbaa015f4b449faf8de12"
+    },
+    "tv": {
+      "version": 21,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-21/tv.json",
+      "size": 176559,
+      "sha256": "265d50ac1a013b84d9b8b22b25064263262445e1239b25dd4ce456d775a2bd86"
+    },
     "android": {
       "version": 20,
       "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-Android.apk",
       "size": 12695165,
       "sha256": "fa0e9d3b87a938da43e7cb2e818830fa5baf9f065bb1049e0e0b8b498b21b2ea"
-    },
-    "androidtv": {
-      "version": 20,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-AndroidTV.apk",
-      "size": 345836,
-      "sha256": "bca1e15ce89b01f5724f538024b7deaea9dbd57d2585559d0c3c6657401749f7"
-    },
-    "tv": {
-      "version": 20,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-20/tv.json",
-      "size": 176335,
-      "sha256": "6de7201e9c0e413d1c79cd9e5919adaf0e380022ca7012bc72b9a062e3f0b979"
     }
   }
 }

@@ -142,7 +142,6 @@ function sing(t) {
     // Перемотка или новая песня: встать на место сразу.
     const jump = lineAt === null || Math.abs(i - lineAt) > 3, c = Math.max(i, 0), up = 250 - places[c].top - places[c].h / 2;
     lineAt = i;
-    $('lines').classList.toggle('jump', jump);
     places.forEach((q, k) => {
         const near = k > c - 5 && k < c + 8;
         if (near) {
@@ -151,7 +150,10 @@ function sing(t) {
             // К краям строки гаснут.
             q.p.style.opacity = (k === i ? 1 : 0.4) * Math.min(Math.max(Math.min((y + 20) / 90, (650 - y - q.h) / 70), 0), 1);
         }
-        if (near !== !!q.near) q.p.className = (q.near = near) ? 'near' : '';
+        // Плавно едет только та, что уже была рядом. Новая встаёт за краем сразу, иначе летит туда через весь экран.
+        const as = !near ? '' : q.near && !jump ? 'near glide' : 'near';
+        if (q.p.className !== as) q.p.className = as;
+        q.near = near;
     });
 }
 
