@@ -4,7 +4,8 @@ const $ = id => document.getElementById(id);
 const COLORS = ['В тон обложки', 'Белый', 'Переливается'], QUALITY = ['FLAC, если есть', 'MP3 320', 'MP3 192'];
 const REACT = ['Бас', 'Голос и мелодия', 'Тарелки', 'Вся музыка', 'Ни на что'];
 // Подобранную ступень качества дыма помним до следующей версии.
-const fit = Store.get('smokeFit', {}), smoke = new Smoke($('smoke'), fit.v === VERSION ? fit.slow : 0), player = new Player($('audio'));
+const fit = Store.get('smokeFit', {}), fresh = () => { const c = el('canvas', { id: 'smoke' }); $('smoke').replaceWith(c); return c; };
+const smoke = new Veil(fresh, fit.v === VERSION ? fit.slow : 0, Store.get('smokeHome') === VERSION), player = new Player($('audio'));
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** Элемент: `el('b', {textContent}, ...дети)`. Чужие названия попадают в страницу только текстом. */
@@ -64,7 +65,7 @@ function step(key) {
 
 // ---------- плеер ----------
 
-let idleTimer, words = Store.get('words', false), lines = [], lineAt = -1, coverOf = null;
+let idleTimer, words = Store.get('words', false), lines = [], places = [], lineAt = -1, coverOf = null;
 
 /** Кнопки гаснут через шесть секунд без пульта, остаются обложка, текст и дым. */
 function wake() {
@@ -77,12 +78,11 @@ function wake() {
 /** Обложка сменилась: картинка, цвет дыма и фона, текст песни. */
 async function newTrack(t) {
     coverOf = t && t.id;
-    lines = []; lineAt = -1;
-    $('lines').textContent = '';
+    layLines([]);
     showWords();
     $('cover').className = 'none';
     if (!t) return;
-    Api.lyrics(t).then(l => { if (coverOf === t.id) { lines = l; $('lines').append(...l.map(x => el('p', { textContent: x.text || '♪' }))); showWords(); } }).catch(() => {});
+    Api.lyrics(t).then(l => { if (coverOf === t.id) { layLines(l); showWords(); } }).catch(() => {});
     if (!t.cover) return;
     try {
         const blob = await http(Api.cover(t, 400), { type: 'blob' }), url = URL.createObjectURL(blob);
@@ -122,16 +122,37 @@ function showWords() {
     document.querySelector('[data-do=lyrics]').classList.toggle('off', !lines.length);
 }
 
-/** Строка, которую поют сейчас, стоит на трети высоты. */
+/** Строки песни на свои места. Высота каждой меряется один раз, дальше их двигает видеочип, а не разметка. */
+function layLines(l) {
+    lines = l; lineAt = null;
+    $('lines').textContent = '';
+    $('lines').append(...l.map(x => el('p', { textContent: x.text || '♪' })));
+    let y = 0;
+    places = [...$('lines').children].map(p => { const h = p.offsetHeight, top = y; y += h; return { p, top, h }; });
+}
+
+/**
+ * Строка, которую поют сейчас, стоит на трети высоты. Соседние строки — готовые картинки, при смене
+ * они только переезжают и меняют яркость: рисовать текст заново телевизору дорого, на этом спотыкался дым.
+ */
 function sing(t) {
     let i = lines.length - 1;
     while (i >= 0 && lines[i].at > t + 0.15) i--;
     if (i === lineAt) return;
+    // Перемотка или новая песня: встать на место сразу.
+    const jump = lineAt === null || Math.abs(i - lineAt) > 3, c = Math.max(i, 0), up = 250 - places[c].top - places[c].h / 2;
     lineAt = i;
-    const all = $('lines').children, p = all[Math.max(i, 0)];
-    for (const e of $('lines').querySelectorAll('.at')) e.classList.remove('at');
-    if (i >= 0) p.classList.add('at');
-    if (p) $('lines').style.transform = `translateY(${250 - p.offsetTop - p.offsetHeight / 2}px)`;
+    $('lines').classList.toggle('jump', jump);
+    places.forEach((q, k) => {
+        const near = k > c - 5 && k < c + 8;
+        if (near) {
+            const y = q.top + up;
+            q.p.style.transform = `translateY(${Math.round(y)}px)`;
+            // К краям строки гаснут.
+            q.p.style.opacity = (k === i ? 1 : 0.4) * Math.min(Math.max(Math.min((y + 20) / 90, (650 - y - q.h) / 70), 0), 1);
+        }
+        if (near !== !!q.near) q.p.className = (q.near = near) ? 'near' : '';
+    });
 }
 
 let awake = null;
@@ -160,7 +181,8 @@ player.onchange = show;
 const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 let second = -1;
 function frame(now) {
-    requestAnimationFrame(frame);
+    // Дым рисует свой поток: приложению хватает таймера, а лишний кадр страницы отнимал бы у дыма видеочип.
+    if (smoke.here) requestAnimationFrame(frame); else setTimeout(() => frame(performance.now()), 33);
     const t = player.time;
     if (Math.floor(t * 4) !== second) {
         second = Math.floor(t * 4);
@@ -300,7 +322,7 @@ function settings(put) {
     fresh.act = () => { toast('Смотрю, что вышло…'); Update.check(true); };
     put(fresh);
     const s = smoke.stats, { broken, took } = player.mixer;
-    put(note((broken ? `Сведение не пошло: ${broken}. Играю по-простому. ` : took ? `Последний переход посчитан за ${took.toFixed(1)} с. ` : '') + (!smoke.works ? 'Видеочип этого телевизора дым не тянет. ' : s ? `Дым: ${s.fps} кадров в секунду, рывков ${s.late}%, чёткость ${4 - smoke.slow} из 4. ` : '') + 'Неофициальная, на основе yamusic-rs (SpolzerMod), лицензия GPL-3.0.'));
+    put(note((broken ? `Сведение не пошло: ${broken}. Играю по-простому. ` : took ? `Последний переход посчитан за ${took.toFixed(1)} с. ` : '') + (!smoke.works ? 'Видеочип этого телевизора дым не тянет. ' : s ? `Дым: ${s.fps} кадров в секунду, рывков ${s.late}%, худшая пауза ${s.worst} мс, чёткость ${4 - smoke.slow} из 4. ` : '') + 'YouTube на телевизоре нет, играет Яндекс. Неофициальная, на основе yamusic-rs (SpolzerMod), лицензия GPL-3.0.'));
 }
 
 function tune() {
@@ -424,6 +446,7 @@ for (const k of ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'Medi
 }
 
 smoke.settle = slow => Store.set('smokeFit', { v: VERSION, slow });
+smoke.stuck = () => Store.set('smokeHome', VERSION);
 tune();
 show();
 showWords();

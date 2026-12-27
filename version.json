@@ -1,21 +1,24 @@
 {
-  "version": 19,
-  "notes": "Телевизоры сводят треки, как у диджея: темпы сходятся, бас передаётся в такт. На Android кнопки сверху и поиск нажимаются с первого раза.",
+  "version": 20,
+  "notes": "На телевизорах дым больше не спотыкается о текст песни: он рисуется в своём потоке. На Android изменилось только само обновление.",
   "files": {
     "android": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-Android.apk",
+      "version": 20,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-Android.apk",
       "size": 12695165,
-      "sha256": "90dc2cb62a9bc6512c208eb9250e6e5f546dc41cf22ead0eb3f068360ccfd2d3"
+      "sha256": "fa0e9d3b87a938da43e7cb2e818830fa5baf9f065bb1049e0e0b8b498b21b2ea"
     },
     "androidtv": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-AndroidTV.apk",
-      "size": 341677,
-      "sha256": "0b7962513eece4fd0a5e4cf921482ad19ca95626596af43e82c0b955aeb9e765"
+      "version": 20,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-AndroidTV.apk",
+      "size": 345836,
+      "sha256": "bca1e15ce89b01f5724f538024b7deaea9dbd57d2585559d0c3c6657401749f7"
     },
     "tv": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-19/tv.json",
-      "size": 169031,
-      "sha256": "73520a625fa254c066ac68563ac2252de25ee3fd9d89aa558a05be006afdd33e"
+      "version": 20,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-20/tv.json",
+      "size": 176335,
+      "sha256": "6de7201e9c0e413d1c79cd9e5919adaf0e380022ca7012bc72b9a062e3f0b979"
     }
   }
 }

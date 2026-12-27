@@ -1,8 +1,8 @@
 #!/bin/bash
 # Выложить версию: файлы веткой files-N, исходники и version.json, из которого приложения узнают
 # о новом. Всё уже собрано. FILES — папка с готовыми файлами, REPO — клон evonext/yatube-music,
-# $1 — что нового. ONLY="android tv" — предложить обновиться только им, остальным нечего ставить:
-# их файлы остаются прошлыми.
+# $1 — что нового. ONLY="android tv" — новое только у них, у остальных файл и номер
+# остаются прошлыми.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${FILES:?}" "${REPO:?}"
@@ -26,8 +26,10 @@ def about(name):
     return {'url': f'https://raw.githubusercontent.com/evonext/yatube-music/files-{v}/{name}', 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
 names = {'windows': 'YaTube-Music.exe', 'android': 'YaTube-Music-Android.apk', 'lite': 'YaTube-Music-Lite.apk', 'androidtv': 'YaTube-Music-AndroidTV.apk', 'tv': 'tv.json'}
 only = os.environ.get('ONLY', '').split()
-names = {k: n for k, n in names.items() if not only or k in only}
-json.dump({'version': v, 'notes': os.environ['NOTES'], 'files': {k: about(n) for k, n in names.items()}}, open('version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+before = json.load(open('version.json', encoding='utf-8'))['files']
+files = {k: {'version': v, **about(n)} for k, n in names.items() if not only or k in only}
+files.update({k: f for k, f in before.items() if k not in files and 'version' in f})
+json.dump({'version': v, 'notes': os.environ['NOTES'], 'files': files}, open('version.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 for p in ('docs/index.html', 'README.md'):
     s = open(p, encoding='utf-8').read()
     open(p, 'w', encoding='utf-8').write(re.sub(r'files-\d+', f'files-{v}', s))

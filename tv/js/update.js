@@ -9,16 +9,18 @@ const Update = {
         if (window.Host) { if (asked) Host.update(); return; }
         try {
             const feed = JSON.parse(await http(`${this.FEED}?${Date.now()}`)), file = feed.files.tv, have = Store.get('bundle');
-            if (!file || feed.version <= VERSION) { if (asked) toast(`Стоит версия ${VERSION}, новее нет`); return; }
-            if (!have || have.version !== feed.version) {
-                if (!asked && feed.version === Store.get('bundleBad')) return;
+            // У каждой платформы свой номер: не всем в новой версии есть что ставить.
+            const version = file && file.version || feed.version;
+            if (!file || version <= VERSION) { if (asked) toast(`Стоит версия ${VERSION}, новее нет`); return; }
+            if (!have || have.version !== version) {
+                if (!asked && version === Store.get('bundleBad')) return;
                 const text = await http(file.url, { timeout: 60000 });
                 if (Hash.sha256(text) !== file.sha256) throw new Error('файл скачался с ошибкой');
                 Store.set('bundleBad', null);
                 Store.set('bundle', JSON.parse(text));
             }
             if (asked) location.reload();
-            else toast(`Версия ${feed.version} скачана, включится при следующем запуске`);
+            else toast(`Версия ${version} скачана, включится при следующем запуске`);
         } catch (e) {
             console.warn('обновление ' + e);
             if (asked) toast('Не получилось обновиться: ' + e.message);

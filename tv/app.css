@@ -17,11 +17,12 @@ button { font: inherit; color: inherit; background: none; border: 0; outline: 0;
 .words #stage { transform: translateX(-430px); }
 .words #title, .words #artists { left: 560px; width: 800px; }
 
-#lyrics { position: absolute; left: 1010px; top: 130px; width: 820px; height: 640px; overflow: hidden; opacity: 0; transition: opacity .4s; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 80%, transparent); }
+/* Строки песни: каждая — своя картинка, см. `sing` в app.js. Без маски и размытых теней: их телевизор считает каждый кадр. */
+#lyrics { position: absolute; left: 1010px; top: 130px; width: 820px; height: 640px; overflow: hidden; opacity: 0; transition: opacity .4s; contain: strict; }
 .words #lyrics { opacity: 1; }
-#lines { transition: transform .5s cubic-bezier(.3, 0, .1, 1); }
-#lines p { padding: 10px 0; font-size: 40px; font-weight: 700; line-height: 1.25; opacity: .4; text-shadow: 0 2px 20px rgba(0, 0, 0, .6); transition: opacity .3s; }
-#lines p.at { opacity: 1; }
+#lines p { position: absolute; left: 0; top: 0; width: 820px; padding: 10px 4px; font-size: 40px; font-weight: 700; line-height: 1.25; visibility: hidden; text-shadow: 0 2px 5px rgba(0, 0, 0, .55); }
+#lines p.near { visibility: visible; will-change: transform, opacity; transition: transform .5s cubic-bezier(.3, 0, .1, 1), opacity .4s; }
+#lines.jump p { transition: none; }
 
 #deck { position: absolute; left: 0; bottom: 0; width: 1920px; height: 290px; padding-top: 60px; background: linear-gradient(transparent, rgba(0, 0, 0, .55)); transition: opacity .5s; }
 .idle #deck { opacity: 0; }
@@ -68,7 +69,7 @@ nav button:last-child { margin-top: auto; }
 .row.now b { color: hsl(var(--h) 90% 80%); }
 nav button.on, .row.on, #login button.on { background: #fff; color: #14101f; opacity: 1; }
 .row.on.now b { color: #14101f; }
-.set { justify-content: space-between; min-height: 92px; }
+.set { justify-content: space-between; min-height: 82px; }
 .set b { flex: 1; }
 .set em { font-style: normal; font-size: 29px; }
 .set.on em::before { content: "◀  "; } .set.on em::after { content: "  ▶"; }

@@ -443,9 +443,9 @@ class Smoke {
         this.gaps.push(dt);
         if (this.gaps.length < 90) return;
         const usual = this.gaps.slice().sort((a, b) => a - b)[30], late = this.gaps.filter(x => x > Math.max(usual, 0.03) * 1.3).length / 90;
+        /** Для строки в настройках: кадров в секунду, доля опоздавших и самая долгая пауза, мс. */
+        this.stats = { fps: Math.round(1 / usual), late: Math.round(late * 100), worst: Math.round(Math.max(...this.gaps) * 1000) };
         this.gaps = [];
-        /** Для строки в настройках: кадров в секунду и доля опоздавших. */
-        this.stats = { fps: Math.round(1 / usual), late: Math.round(late * 100) };
         // Один плохой отрезок — смена трека или запуск, два подряд — видеочип не успевает.
         this.bad = late < 0.1 && usual < 0.045 ? 0 : (this.bad || 0) + 1;
         if (this.bad < 2 || this.slow === 3) return;

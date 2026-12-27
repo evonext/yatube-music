@@ -70,9 +70,10 @@ public final class Updater {
     private void look() {
         try {
             final JSONObject feed = new JSONObject(new String(read(FEED, 1 << 20), "UTF-8"));
-            final int latest = feed.getInt("version");
             String mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName;
             final JSONObject file = feed.getJSONObject("files").optJSONObject(kind);
+            // У каждой платформы свой номер: не всем в новой версии есть что ставить.
+            final int latest = file == null ? 0 : file.optInt("version", feed.getInt("version"));
             if (file == null || latest <= Integer.parseInt(mine)) {
                 if (asked) say("Стоит версия " + mine + ", новее нет");
                 return;

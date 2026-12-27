@@ -25,6 +25,9 @@ struct Feed {
 
 #[derive(serde::Deserialize, Clone, Debug)]
 struct Asset {
+    /// Своя версия платформы: не всем в новой есть что ставить. Ноль — та же, что у всего списка.
+    #[serde(default)]
+    version: u32,
     url: String,
     size: usize,
     sha256: String,
@@ -53,11 +56,9 @@ pub fn check() -> Result<Option<Release>, String> {
 }
 
 fn newer(feed: Feed, now: u32) -> Result<Option<Release>, String> {
-    if feed.version <= now {
-        return Ok(None);
-    }
     let file = feed.files.get(if cfg!(windows) { "windows" } else { "linux" }).cloned();
-    Ok(file.filter(|f| f.url.starts_with("https://")).map(|file| Release { version: feed.version, file }))
+    let version = |f: &Asset| if f.version > 0 { f.version } else { feed.version };
+    Ok(file.filter(|f| version(f) > now && f.url.starts_with("https://")).map(|file| Release { version: version(&file), file }))
 }
 
 fn old_path(exe: &Path) -> PathBuf {
@@ -127,6 +128,9 @@ mod tests {
         assert_eq!(newer(feed(19, "https://a/b"), 18).unwrap().unwrap().version, 19);
         assert!(newer(feed(18, "https://a/b"), 18).unwrap().is_none());
         assert!(newer(feed(19, "http://a/b"), 18).unwrap().is_none(), "только https");
+        let mut own = feed(21, "https://a/b");
+        own.files.values_mut().for_each(|f| f.version = 20);
+        assert!(newer(own, 20).unwrap().is_none(), "у платформы свой номер");
     }
 
     #[test]
@@ -135,7 +139,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("YaTube Music.exe");
         std::fs::write(&exe, "старый").unwrap();
-        let mut want = Asset { url: String::new(), size: "новый".len(), sha256: "00".into() };
+        let mut want = Asset { version: 0, url: String::new(), size: "новый".len(), sha256: "00".into() };
         assert!(swap(&exe, "новый".as_bytes(), &want).is_err());
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "старый");
         want.sha256 = Sha256::digest("новый").iter().map(|b| format!("{b:02X}")).collect();

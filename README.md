@@ -8,16 +8,17 @@
 
 | Версия | Скачать | Где работает | Обновление |
 |---|---|---|---|
-| Windows | [zip](https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-Windows.zip) | 10 и 11, без установки и прав администратора | само, включается после перезапуска |
-| Android | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-Android.apk) | 8 и новее, arm64 | предлагает сама, ставится одной кнопкой |
-| Лёгкая Android | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-Lite.apk) | с Android 4.0, старые телефоны и магнитолы | предлагает сама |
-| Android ТВ | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-AndroidTV.apk) | с Android 5, любой процессор, пульт | предлагает сама |
-| Samsung TV | [wgt](https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-Samsung.wgt) | Tizen 6 и новее, ставится через [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest) | начинка обновляется сама |
+| Windows | [zip](https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-Windows.zip) | 10 и 11, без установки и прав администратора | само, включается после перезапуска |
+| Android | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-Android.apk) | 8 и новее, arm64 | предлагает сама, ставится одной кнопкой |
+| Лёгкая Android | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-Lite.apk) | с Android 4.0, старые телефоны и магнитолы, без YouTube | предлагает сама |
+| Android ТВ | [apk](https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-AndroidTV.apk) | с Android 5, любой процессор, пульт, без YouTube | предлагает сама |
+| Samsung TV | [wgt](https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-Samsung.wgt) | Tizen 6 и новее, без YouTube, ставится через [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung/releases/latest) | начинка обновляется сама |
 
 ## Что умеет
 
 - «Моя волна», лайки, плейлисты, поиск, тексты по строкам, FLAC.
-- Источник на выбор: Яндекс или YouTube Music. Для YouTube задаётся порядок: трек, видео, Яндекс.
+- Источник на выбор: Яндекс или YouTube Music (Windows и полная Android). Для YouTube задаётся порядок: трек, видео, Яндекс.
+- На телевизорах, приставках и в лёгкой Android YouTube нет: там играет Яндекс и оригиналы без цензуры.
 - Оригиналы вместо зацензуренных версий: базы [ym-liberty-db](https://github.com/gagayhhad-tech/ym-liberty-db) и FckCensor или своя папка с файлами.
 - Несколько аккаунтов Яндекса с переключателем (кроме лёгкой версии).
 - Сведение треков, как у диджея (Windows, Android и телевизоры).
