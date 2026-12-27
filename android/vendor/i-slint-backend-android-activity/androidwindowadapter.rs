@@ -557,11 +557,15 @@ impl AndroidWindowAdapter {
                         MotionAction::Cancel | MotionAction::Outside => {
                             self.long_press.take();
                             self.cancel_menu_on_release();
+                            // Касание забрала система (жест «назад», шторка). Slint считает отмену
+                            // обычным отпусканием и нажал бы кнопку под пальцем (#107): сначала
+                            // уводим указатель, потом отпускаем далеко за окном.
+                            self.window.dispatch_event(WindowEvent::PointerExited);
                             for p in motion_event.pointers() {
                                 self.window.dispatch_event(WindowEvent::internal(
                                     InternalEvent::Touch {
                                         id: p.pointer_id(),
-                                        position: touch_pos_pointer(&p),
+                                        position: i_slint_core::lengths::LogicalPoint::new(-1e5, -1e5),
                                         phase: TouchPhase::Cancelled,
                                         event_time: Some(self.java_helper.input_timestamp(
                                             motion_event.event_time(),

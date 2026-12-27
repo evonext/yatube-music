@@ -1,31 +1,21 @@
 {
-  "version": 18,
-  "notes": "Приложения теперь обновляются сами. YouTube Music: если нет трека, ищется видео, и только потом играет Яндекс; порядок меняется в настройках, подпись качества больше не врёт. Дым откликается на бас, голос, тарелки или всю музыку. На Samsung TV дым легче для телевизора.",
+  "version": 19,
+  "notes": "Телевизоры сводят треки, как у диджея: темпы сходятся, бас передаётся в такт. На Android кнопки сверху и поиск нажимаются с первого раза.",
   "files": {
-    "windows": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music.exe",
-      "size": 30284288,
-      "sha256": "fa05980b43e5767a1ae34a947723777b9ab178b8eac1763800b1e3be640380cc"
-    },
     "android": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-Android.apk",
-      "size": 12682877,
-      "sha256": "2271278a2c04e16c534a12b1199a71ff58235e8b40d356349c07671225d2406b"
-    },
-    "lite": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-Lite.apk",
-      "size": 1856704,
-      "sha256": "b347d17aafd06618ac41c546dc8ce90cbe583bd46e817714ec6b7a0ad775be20"
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-Android.apk",
+      "size": 12695165,
+      "sha256": "90dc2cb62a9bc6512c208eb9250e6e5f546dc41cf22ead0eb3f068360ccfd2d3"
     },
     "androidtv": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-18/YaTube-Music-AndroidTV.apk",
-      "size": 316912,
-      "sha256": "68d515d716a0a2fae679442bb29518cca433b80c76733414fc29932266059837"
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-19/YaTube-Music-AndroidTV.apk",
+      "size": 341677,
+      "sha256": "0b7962513eece4fd0a5e4cf921482ad19ca95626596af43e82c0b955aeb9e765"
     },
     "tv": {
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-18/tv.json",
-      "size": 102242,
-      "sha256": "11e3ae7ada6a38b74310a0bb9ed7b6c39d3912a8561962271dffada05d60b810"
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-19/tv.json",
+      "size": 169031,
+      "sha256": "73520a625fa254c066ac68563ac2252de25ee3fd9d89aa558a05be006afdd33e"
     }
   }
 }

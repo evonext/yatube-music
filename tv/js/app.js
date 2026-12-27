@@ -161,7 +161,7 @@ const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent 
 let second = -1;
 function frame(now) {
     requestAnimationFrame(frame);
-    const t = $('audio').currentTime;
+    const t = player.time;
     if (Math.floor(t * 4) !== second) {
         second = Math.floor(t * 4);
         const d = player.duration;
@@ -174,7 +174,7 @@ function frame(now) {
         if (lines.length) sing(t);
         player.tick();
     }
-    smoke.frame(now, player.playing ? player.bass.level(t) : 0);
+    smoke.frame(now, player.playing ? player.level() : 0);
 }
 
 // ---------- страницы ----------
@@ -288,7 +288,8 @@ function settings(put) {
     };
     const choice = (label, key, names, then) => pick(label, () => names[Store.get(key, 0)], d => { Store.set(key, (Store.get(key, 0) + d + names.length) % names.length); then && then(); });
     const level = (label, key) => pick(label, () => Math.round(Store.get(key, 1) * 100) + '%', d => { Store.set(key, Math.min(2, Math.max(0.2, Math.round(Store.get(key, 1) * 10 + d) / 10))); tune(); });
-    choice('Качество звука', 'quality', QUALITY, () => { player.noFlac = false; player.ahead = null; });
+    choice('Качество звука', 'quality', QUALITY, () => player.rethink());
+    choice('Сведение треков', 'mixOff', ['Как у диджея', 'Выключено'], () => player.reopen());
     choice('Дым', 'smokeOff', ['Включён', 'Выключен'], tune);
     choice('Цвет дыма', 'color', COLORS, tune);
     level('Густота дыма', 'density');
@@ -298,15 +299,15 @@ function settings(put) {
     const fresh = row('set', el('b', { textContent: 'Проверить обновления' }), el('em', { textContent: 'версия ' + VERSION }));
     fresh.act = () => { toast('Смотрю, что вышло…'); Update.check(true); };
     put(fresh);
-    const s = smoke.stats;
-    put(note((!smoke.works ? 'Видеочип этого телевизора дым не тянет. ' : s ? `Дым: ${s.fps} кадров в секунду, рывков ${s.late}%, чёткость ${4 - smoke.slow} из 4. ` : '') + 'Неофициальная, на основе yamusic-rs (SpolzerMod), лицензия GPL-3.0.'));
+    const s = smoke.stats, { broken, took } = player.mixer;
+    put(note((broken ? `Сведение не пошло: ${broken}. Играю по-простому. ` : took ? `Последний переход посчитан за ${took.toFixed(1)} с. ` : '') + (!smoke.works ? 'Видеочип этого телевизора дым не тянет. ' : s ? `Дым: ${s.fps} кадров в секунду, рывков ${s.late}%, чёткость ${4 - smoke.slow} из 4. ` : '') + 'Неофициальная, на основе yamusic-rs (SpolzerMod), лицензия GPL-3.0.'));
 }
 
 function tune() {
     smoke.flow.tune = { density: Store.get('density', 1), kick: Store.get('kick', 1), speed: Store.get('speed', 1) };
     smoke.view.kind = Store.get('color', 0);
     smoke.off = Store.get('smokeOff', 0) === 1;
-    player.bass.listen(Store.get('react', 0));
+    player.listen(Store.get('react', 0));
 }
 
 // ---------- вход ----------
@@ -395,14 +396,14 @@ function remote(k) {
     wake();
     if (k === 'play' || k === 'pause') { if ((k === 'play') !== player.playing) player.toggle(); return; }
     if (k === 'toggle' || k === 'next' || k === 'prev') { if (layer() !== $('login')) actions[k](); return; }
-    if (k === 'ff' || k === 'rw') return player.seek($('audio').currentTime + (k === 'ff' ? 10 : -10));
+    if (k === 'ff' || k === 'rw') return player.seek(player.time + (k === 'ff' ? 10 : -10));
     if (k === 'back') return back();
     // Первое нажатие только зажигает погасшие кнопки, но «ОК» сразу ставит на паузу.
     if (hidden && k !== 'ok') return;
     if (k === 'ok') return press();
     if (k === 'left' || k === 'right') {
         const d = k === 'left' ? -1 : 1;
-        if (focused && focused.id === 'seek') return player.seek($('audio').currentTime + d * 10);
+        if (focused && focused.id === 'seek') return player.seek(player.time + d * 10);
         if (focused && focused.turn) return focused.turn(d);
         if (k === 'right' && focused && focused.dataset.tab) return focus($('page').querySelector('.f') || focused);
     }

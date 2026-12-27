@@ -1,7 +1,7 @@
 // Профиль, настройки и «О приложении», сняты с мобильного клиента.
 
 import { Smoke, SmokeTune } from "smoke.slint";
-import { Icons, Now, Sheet, QualityOption, T } from "common.slint";
+import { Icons, Now, Sheet, QualityOption, T, BarButton } from "common.slint";
 
 export struct AccountItem {
     uid: string,
@@ -58,38 +58,10 @@ export global Prof {
     }
 }
 
-component BackArrow inherits Rectangle {
-    callback clicked();
-    width: 48px;
-    height: 48px;
-    Path {
-        width: 24px;
-        height: 24px;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        stroke: T.fg;
-        stroke-width: 2px;
-        commands: "M20 12H4 M10 5l-7 7 7 7";
-    }
-    TouchArea {
-        clicked => { root.clicked(); }
-    }
-}
-
-component ToolIcon inherits Rectangle {
-    in property <image> icon;
-    callback clicked();
-    width: 48px;
-    height: 48px;
-    Image {
-        width: 24px;
-        height: 24px;
-        source: root.icon;
-        colorize: T.fg;
-    }
-    TouchArea {
-        clicked => { root.clicked(); }
-    }
+component BackArrow inherits BarButton {
+    x: 0;
+    y: T.bar;
+    commands: "M20 12H4 M10 5l-7 7 7 7";
 }
 
 component Chevron inherits Path {
@@ -347,7 +319,7 @@ component Screen inherits Rectangle {
     background: T.bg;
     TouchArea { }
     flick := Flickable {
-        y: 100px;
+        y: T.bar + 56px;
         height: root.height - self.y;
         content-width: self.width;
         content-height: root.content-height + 46px + root.bottom;
@@ -368,17 +340,15 @@ component Screen inherits Rectangle {
     }
     Rectangle {
         y: 0;
-        height: 100px;
+        height: T.bar + 56px;
         background: T.bg;
     }
     BackArrow {
-        x: 4px;
-        y: 48px;
         clicked => { root.back(); }
     }
     if -flick.content-y > 40px: Text {
         x: 56px;
-        y: 44px;
+        y: T.bar;
         height: 56px;
         text: root.title;
         color: T.fg;
@@ -395,13 +365,11 @@ component ProfilePage inherits Rectangle {
     background: T.bg;
     TouchArea { }
     BackArrow {
-        x: 4px;
-        y: 48px;
         clicked => { Prof.back(); }
     }
     Text {
         x: 72px;
-        y: 44px;
+        y: T.bar;
         height: 56px;
         text: "Профиль";
         color: T.fg;
@@ -409,21 +377,21 @@ component ProfilePage inherits Rectangle {
         font-size: 22px;
         vertical-alignment: center;
     }
-    ToolIcon {
-        x: root.width - 96px;
-        y: 48px;
+    BarButton {
+        x: root.width - 2 * self.width;
+        y: T.bar;
         icon: root.icons.sound;
         clicked => { Prof.screen = 2; }
     }
-    ToolIcon {
-        x: root.width - 48px;
-        y: 48px;
+    BarButton {
+        x: root.width - self.width;
+        y: T.bar;
         icon: root.icons.logout;
         clicked => { Prof.logout-open = true; }
     }
     profile-scroll := Flickable {
         x: (root.width - self.width) / 2;
-        y: 100px;
+        y: T.bar + 56px;
         width: min(root.width, 680px);
         height: max(0px, root.height - self.y - root.bottom);
         content-width: self.width;
@@ -886,13 +854,11 @@ export component AboutPage inherits Rectangle {
     background: T.bg;
     TouchArea { }
     BackArrow {
-        x: 4px;
-        y: 48px;
         clicked => { Prof.about-open = false; }
     }
     Text {
         x: 16px;
-        y: 106px;
+        y: T.bar + 62px;
         text: "О приложении";
         color: T.fg;
         font-family: T.display-font;

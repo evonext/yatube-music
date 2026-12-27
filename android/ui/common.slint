@@ -269,6 +269,45 @@ export component IconButton inherits Rectangle {
     }
 }
 
+/// Кнопка в шапке страницы: 56×56 вплотную к соседней и к краю экрана, без мёртвых мест.
+export component BarButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> commands;
+    in property <color> tint: T.fg;
+    callback clicked();
+    width: 56px;
+    height: 56px;
+    Rectangle {
+        width: 48px;
+        height: 48px;
+        border-radius: 24px;
+        background: ta.pressed || flash.running ? #8080803d : transparent;
+        animate background { duration: 100ms; }
+    }
+    if root.commands == "": Image {
+        width: 24px;
+        height: 24px;
+        source: root.icon;
+        colorize: root.tint;
+    }
+    if root.commands != "": Path {
+        width: 24px;
+        height: 24px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.tint;
+        stroke-width: 2px;
+        commands: root.commands;
+    }
+    // Быстрый тап короче кадра: без задержки отклика на него не видно.
+    flash := Timer { interval: 120ms; running: false; triggered => { self.running = false; } }
+    ta := TouchArea {
+        height: parent.height + 8px;
+        y: 0;
+        clicked => { flash.running = true; root.clicked(); }
+    }
+}
+
 /// Предыдущий и следующий трек: в APK этих иконок нет, у оригинала они в коде Compose.
 export component SkipIcon inherits Path {
     in property <bool> forward;
@@ -480,6 +519,8 @@ export global T {
     in property <bool> dark;
     // Высота статус-бара: окно лежит под ним.
     in property <length> top: 52px;
+    // Верх шапки страниц: ниже статус-бара, иначе касания кнопок забирает система.
+    out property <length> bar: max(44px, root.top + 2px);
     out property <color> bg: root.dark ? #000 : #fff;
     out property <color> fg: root.dark ? #fff : #000;
     out property <color> card: root.dark ? #141414 : #f5f5f5;

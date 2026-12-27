@@ -177,24 +177,9 @@ component LoginScreen inherits Rectangle {
     }
 }
 
-// Свайп «назад» от края Android отменяет касание, а Slint превращает отмену в обычное
-// отпускание, и кнопка под пальцем нажимается (#107). Касание от края, ушедшее внутрь,
-// забирает себе этот обработчик, а кнопке достаётся отмена.
-component EdgeSwipeGuard inherits Window {
-    // Зоны системных жестов: «назад» у боковых кромок, «домой» снизу. Жест
-    // «назад» начинают не у самой кромки, поэтому боковые полосы шире системных (#123).
-    property <length> edge: 48px;
-    SwipeGestureHandler {
-        width: root.width;
-        height: root.height;
-        handle-swipe-left: self.pressed-position.x > root.width - root.edge;
-        handle-swipe-right: self.pressed-position.x < root.edge;
-        handle-swipe-up: self.pressed-position.y > root.height - max(24px, root.safe-area-insets.bottom);
-        @children
-    }
-}
-
-export component App inherits EdgeSwipeGuard {
+export component App inherits Window {
+    // Строка состояния вместе с вырезом под камеру.
+    out property <length> safe-top: root.safe-area-insets.top;
     background: transparent;
     default-font-family: "YS Text";
 
@@ -310,7 +295,7 @@ export component App inherits EdgeSwipeGuard {
         // Нижние карточки колеса не заходят на вкладки (#120).
         clip: true;
 
-        property <length> header-y: self.height < 680px ? 24px : T.top + 6px;
+        property <length> header-y: T.top + (self.height < 680px ? 0px : 6px);
         property <length> portrait-offset: root.rail && !root.wide-wave ? clamp((self.height - 850px) / 2, 0px, 180px) : 0px;
         property <length> wheel-y: root.wide-wave ? max(76px, (self.height - 176px) / 2) : max(202px, min(576px + portrait-offset, self.height - 162px) - (root.rail ? 0px : 10px));
         property <length> track-y: root.wide-wave ? min(450.3px, self.height - 68px) : min(450.3px + portrait-offset, wheel-y - 64px);
@@ -597,7 +582,12 @@ export component App inherits EdgeSwipeGuard {
                 height: 24px;
                 colorize: #ffffffe6;
             }
+            // До самого края экрана: туда палец попадает чаще всего.
             TouchArea {
+                x: -12px;
+                y: -4px;
+                width: parent.width + 16px;
+                height: parent.height + 12px;
                 clicked => { Pages.open-search(); }
             }
         }

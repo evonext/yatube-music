@@ -615,7 +615,9 @@ fn tick_sleep(ui: &App, player: &Player, sleep: &Rc<RefCell<SleepTimer>>) {
 /// Состояние плеера → свойства окна и сцена волны.
 fn sync(ui: &App, player: &Player, wave: &Rc<RefCell<Option<wave_gl::Wave>>>, queue: &Rc<RefCell<Vec<String>>>) {
     // Масштаб окна меняется вместе с режимом для машины, а высота статус-бара — в пикселях экрана.
-    let top = STATUS_BAR.with(|s| s.get()) / ui.window().scale_factor();
+    // Лёжа вырез под камеру сбоку, и строка состояния ниже, чем стоя.
+    let (bar, safe, size) = (STATUS_BAR.with(|s| s.get()) / ui.window().scale_factor(), ui.get_safe_top(), ui.window().size());
+    let top = if safe > 0.0 && size.width > size.height { safe } else { bar.max(safe) };
     if top > 0.0 && (ui.global::<T>().get_top() - top).abs() > 0.1 {
         ui.global::<T>().set_top(top);
     }

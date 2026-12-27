@@ -132,7 +132,7 @@ const Api = (() => {
         const t = {
             id: String(v.id), title: v.title || '', artists: (v.artists || []).map(a => a.name).join(', '),
             seconds: Math.floor((v.durationMs || 0) / 1000), album: v.albums && v.albums[0] ? String(v.albums[0].id) : '',
-            cover: (v.coverUri || '').replace(/^https?:\/\//, ''), batch: '',
+            cover: (v.coverUri || '').replace(/^https?:\/\//, ''), batch: '', talk: !!v.type && v.type !== 'music',
         };
         const version = v.version || '';
         const real = Originals.recognize(t.id, (t.title + ' ' + version).trim(), t.artists, t.seconds);

@@ -9,7 +9,7 @@
 
     let fresh = window.Host ? null : read('bundle');
     if (fresh && (fresh.version <= VERSION || fresh.version === read('bundleBad'))) { write('bundle', null); fresh = null; }
-    const parts = ['hash', 'api', 'originals', 'bass', 'player', 'smoke', 'update', 'app'];
+    const parts = ['hash', 'api', 'originals', 'bass', 'tape', 'mix', 'mixer', 'player', 'smoke', 'update', 'app'];
     if (!fresh) return ['db', ...parts].forEach(n => script({ src: `js/${n}.js` }));
 
     document.querySelector('link').remove();

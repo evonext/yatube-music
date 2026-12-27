@@ -524,6 +524,23 @@ public class SlintAndroidJavaHelper {
         return mActivity.getWindow().getDecorView().getRootView();
     }
 
+    private int headerWidth, headerTop;
+
+    /**
+     * В шапке страниц у самых краёв стоят «назад» и поиск. Жест «назад» там отключён: иначе Android
+     * принимает за него смазанное касание и отбирает его у кнопки.
+     */
+    private void keepHeader(int width, int top) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || width == headerWidth && top == headerTop)
+            return;
+        headerWidth = width;
+        headerTop = top;
+        float dp = mActivity.getResources().getDisplayMetrics().density;
+        int side = Math.round(60 * dp), bottom = top + Math.round(76 * dp);
+        rootView().setSystemGestureExclusionRects(java.util.Arrays.asList(
+                new Rect(0, top, side, bottom), new Rect(width - side, top, width, bottom)));
+    }
+
     private static void sendInsets(Rect window, Rect safeArea, Rect keyboard) {
         setInsets(
                 window.top, window.left, window.bottom, window.right,
@@ -547,6 +564,7 @@ public class SlintAndroidJavaHelper {
         // keyboard show/hide animates.
         WindowMetrics metrics = mActivity.getWindowManager().getCurrentWindowMetrics();
         Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
+        keepHeader(metrics.getBounds().width(), safeArea(metrics.getWindowInsets()).top);
         sendInsets(metrics.getBounds(), safeArea(metrics.getWindowInsets()),
                 new Rect(keyboard.left, keyboard.top, keyboard.right, keyboard.bottom));
         return insets;
@@ -577,6 +595,7 @@ public class SlintAndroidJavaHelper {
             keyboard.right = right;
         }
 
+        keepHeader(windowRect.width(), safeArea.top);
         sendInsets(windowRect, safeArea, keyboard);
     }
 

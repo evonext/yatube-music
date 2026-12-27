@@ -1,7 +1,7 @@
 // Светлые страницы: каждая — список блоков, вид блока задаёт kind.
 
 import { ListView } from "std-widgets.slint";
-import { Icons, Now, Cover, T, UncensorTag } from "common.slint";
+import { Icons, Now, Cover, T, UncensorTag, BarButton } from "common.slint";
 import { Prof } from "profile.slint";
 
 export struct PCard {
@@ -1653,7 +1653,7 @@ export component PageView inherits Rectangle {
     in property <length> bottom: 160px;
     background: T.bg;
     property <PPage> page: Pages.page;
-    property <length> bar-y: 44px;
+    property <length> bar-y: T.bar;
     property <length> bar-h: 56px;
     TouchArea { }
 
@@ -1722,104 +1722,32 @@ export component PageView inherits Rectangle {
         vertical-alignment: center;
         overflow: elide;
     }
-    if !root.page.root && !root.page.search: Rectangle {
-        x: 4px;
-        y: root.bar-y + 4px;
-        width: 48px;
-        height: 48px;
-        Path {
-            width: 24px;
-            height: 24px;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            stroke: root.solid ? T.fg : #fff;
-            stroke-width: 2px;
-            commands: "M20 12H4 M10 5l-7 7 7 7";
-        }
-        Rectangle {
-            border-radius: 24px;
-            background: hb-back-ta.pressed ? #8080803d : transparent;
-            animate background { duration: 100ms; }
-        }
-        hb-back-ta := TouchArea {
-            x: -6px;
-            y: -6px;
-            width: parent.width + 12px;
-            height: parent.height + 12px;
-            clicked => { Pages.back(); }
-        }
+    if !root.page.root && !root.page.search: BarButton {
+        x: 0;
+        y: root.bar-y;
+        tint: root.solid ? T.fg : #fff;
+        commands: "M20 12H4 M10 5l-7 7 7 7";
+        clicked => { Pages.back(); }
     }
-    if root.page.root && root.page.title == "Коллекция": Rectangle {
-        x: root.width - 100px;
-        y: root.bar-y + 4px;
-        width: 48px;
-        height: 48px;
-        Image {
-            width: 24px;
-            height: 24px;
-            source: root.icons.profile;
-            colorize: T.fg;
-        }
-        Rectangle {
-            border-radius: 24px;
-            background: hb-prof-ta.pressed ? #8080803d : transparent;
-            animate background { duration: 100ms; }
-        }
-        hb-prof-ta := TouchArea {
-            x: -6px;
-            y: -6px;
-            width: parent.width + 12px;
-            height: parent.height + 12px;
-            clicked => { Prof.screen = 1; }
-        }
+    if root.page.root && root.page.title == "Коллекция": BarButton {
+        x: root.width - 2 * self.width;
+        y: root.bar-y;
+        icon: root.icons.profile;
+        clicked => { Prof.screen = 1; }
     }
-    if root.page.has-sort && !root.page.search: Rectangle {
-        x: root.width - (root.page.has-search ? 104px : 56px);
-        y: root.bar-y + 4px;
-        width: 48px;
-        height: 48px;
-        Image {
-            width: 24px;
-            height: 24px;
-            source: root.icons.sort;
-            colorize: root.solid ? T.fg : #fff;
-        }
-        Rectangle {
-            border-radius: 24px;
-            background: hb-sort-ta.pressed ? #8080803d : transparent;
-            animate background { duration: 100ms; }
-        }
-        hb-sort-ta := TouchArea {
-            x: -6px;
-            y: -6px;
-            width: parent.width + 12px;
-            height: parent.height + 12px;
-            clicked => { Pages.sort-open = true; }
-        }
+    if root.page.has-sort && !root.page.search: BarButton {
+        x: root.width - (root.page.has-search ? 2 : 1) * self.width;
+        y: root.bar-y;
+        icon: root.icons.sort;
+        tint: root.solid ? T.fg : #fff;
+        clicked => { Pages.sort-open = true; }
     }
-    if root.page.has-search && !root.page.search: Rectangle {
-        x: root.width - 56px;
-        y: root.bar-y + 4px;
-        width: 48px;
-        height: 48px;
-        Image {
-            width: 24px;
-            height: 24px;
-            source: root.icons.search;
-            colorize: root.solid ? T.fg : #fff;
-        }
-        Rectangle {
-            border-radius: 24px;
-            background: hb-search-ta.pressed ? #8080803d : transparent;
-            animate background { duration: 100ms; }
-        }
-        hb-search-ta := TouchArea {
-            x: -6px;
-            y: -6px;
-            width: parent.width + 12px;
-            height: parent.height + 12px;
-            clicked => { Pages.open-search(); }
-        }
+    if root.page.has-search && !root.page.search: BarButton {
+        x: root.width - self.width;
+        y: root.bar-y;
+        icon: root.icons.search;
+        tint: root.solid ? T.fg : #fff;
+        clicked => { Pages.open-search(); }
     }
     if root.page.search: Rectangle {
         x: 12px;
@@ -1830,6 +1758,8 @@ export component PageView inherits Rectangle {
         background: T.bg;
         border-width: 1.5px;
         border-color: #d9c6ff;
+        // Пришли искать — клавиатура сразу. Вернулись к найденному — не мешаем.
+        init => { if Pages.query == "" { query.focus(); } }
         Rectangle {
             x: 2px;
             width: 48px;
@@ -1846,6 +1776,14 @@ export component PageView inherits Rectangle {
                 clicked => { Pages.back(); }
             }
         }
+        // Касание рядом с полем — тоже касание поля.
+        TouchArea {
+            x: 48px;
+            y: -2px;
+            width: parent.width - 36px;
+            height: parent.height + 12px;
+            clicked => { query.focus(); }
+        }
         FocusScope {
             x: 48px;
             width: parent.width - 64px;
@@ -1857,7 +1795,7 @@ export component PageView inherits Rectangle {
                 }
                 reject
             }
-            TextInput {
+            query := TextInput {
                 text <=> Pages.query;
                 color: T.fg;
                 font-size: 17px;
