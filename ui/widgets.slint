@@ -642,6 +642,12 @@ export component ScrollBar inherits Rectangle {
             keys.focus();
         }
     }
+    property <int> refocus: App.refocus;
+    changed refocus => {
+        if !root.field-focused && !App.fullscreen {
+            keys.focus();
+        }
+    }
     property <bool> fullscreen: App.fullscreen;
     changed fullscreen => {
         if !root.fullscreen {

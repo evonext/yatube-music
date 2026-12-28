@@ -4,7 +4,7 @@
 //! ромбы), сложил в 8 битах (на тёмных переходах видны полосы) и потратил бы впятеро больше.
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
-use std::sync::OnceLock;
+use std::sync::{Condvar, Mutex, OnceLock};
 
 /// Что под эффектом: размер кадра в точках экрана и фон.
 #[derive(Clone, Copy, PartialEq)]
@@ -37,19 +37,94 @@ impl Scene {
     }
 }
 
+/// Хватает ли процессора на подробный счёт.
+#[allow(dead_code)]
+pub fn strong() -> bool {
+    std::thread::available_parallelism().is_ok_and(|n| n.get() > 4)
+}
+
+/// Рабочие потоки живут всё время: заводить их заново на каждый кадр дороже самой работы.
+struct Crew {
+    job: Mutex<Job>,
+    wake: Condvar,
+    done: Condvar,
+}
+
+struct Job {
+    work: Option<&'static (dyn Fn(usize) + Sync)>,
+    next: usize,
+    count: usize,
+    left: usize,
+}
+
+impl Crew {
+    /// Взять следующий кусок и сделать его. Ложь — разобрали всё.
+    fn help(&self) -> bool {
+        let mut job = self.job.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(work) = job.work.filter(|_| job.next < job.count) else { return false };
+        let i = job.next;
+        job.next += 1;
+        drop(job);
+        work(i);
+        let mut job = self.job.lock().unwrap_or_else(|e| e.into_inner());
+        job.left -= 1;
+        if job.left == 0 {
+            self.done.notify_all();
+        }
+        true
+    }
+
+    /// Сделать `count` кусков всеми потоками и вернуться, когда готовы все.
+    fn run(&self, count: usize, work: &(dyn Fn(usize) + Sync)) {
+        static TURN: Mutex<()> = Mutex::new(());
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        // Ссылка живёт дольше работы: ниже ждём, пока её отпустят все.
+        let work = unsafe { std::mem::transmute::<&(dyn Fn(usize) + Sync), &'static (dyn Fn(usize) + Sync)>(work) };
+        *self.job.lock().unwrap_or_else(|e| e.into_inner()) = Job { work: Some(work), next: 0, count, left: count };
+        self.wake.notify_all();
+        while self.help() {}
+        let mut job = self.job.lock().unwrap_or_else(|e| e.into_inner());
+        while job.left > 0 {
+            job = self.done.wait(job).unwrap_or_else(|e| e.into_inner());
+        }
+        job.work = None;
+    }
+}
+
 /// Раздать картинку потокам полосами: `f` получает номер первой строки и саму полосу.
 pub fn bands<T: Send>(out: &mut [T], width: usize, f: impl Fn(usize, &mut [T]) + Sync) {
-    static CORES: OnceLock<usize> = OnceLock::new();
-    // Одно ядро остаётся окну и звуку. Мелочь быстрее посчитать самому, чем раздавать.
-    let n = *CORES.get_or_init(|| std::thread::available_parallelism().map_or(1, |n| (n.get() - 1).clamp(1, 8)));
-    let n = if out.len() < 60_000 { 1 } else { n };
-    let part = (out.len() / width).div_ceil(n).max(1);
-    std::thread::scope(|s| {
-        for (i, band) in out.chunks_mut(part * width).enumerate() {
-            let f = &f;
-            let mut work = move || f(i * part, band);
-            if i + 1 == n { work() } else { drop(s.spawn(work)) }
+    static CREW: OnceLock<(Crew, usize)> = OnceLock::new();
+    static BORN: std::sync::Once = std::sync::Once::new();
+    let (crew, n) = CREW.get_or_init(|| {
+        // Одно ядро остаётся окну и звуку. Если их всего два, работают оба.
+        let n = std::thread::available_parallelism().map_or(1, |n| (n.get() - 1).clamp(n.get().min(2), 8));
+        let job = Job { work: None, next: 0, count: 0, left: 0 };
+        (Crew { job: Mutex::new(job), wake: Condvar::new(), done: Condvar::new() }, n)
+    });
+    let rows = out.len().div_ceil(width);
+    // Мелочь быстрее посчитать самому, чем раздавать.
+    if *n == 1 || out.len() < 60_000 || rows < 2 {
+        return f(0, out);
+    }
+    BORN.call_once(|| {
+        for _ in 1..*n {
+            std::thread::spawn(move || loop {
+                while crew.help() {}
+                let job = crew.job.lock().unwrap_or_else(|e| e.into_inner());
+                drop(crew.wake.wait_while(job, |j| j.work.is_none() || j.next >= j.count));
+            });
         }
+    });
+    // Полос втрое больше, чем потоков: ядра бывают разной скорости, быстрые доделают за медленные.
+    let part = rows.div_ceil(n * 3).max(1);
+    struct At<T>(*mut T);
+    unsafe impl<T: Send> Sync for At<T> {}
+    let (at, len) = (At(out.as_mut_ptr()), out.len());
+    let at = &at;
+    crew.run(rows.div_ceil(part), &|i| {
+        let (from, to) = (i * part * width, ((i + 1) * part * width).min(len));
+        // Куски не пересекаются, каждый достаётся одному потоку.
+        f(i * part, unsafe { std::slice::from_raw_parts_mut(at.0.add(from), to - from) })
     });
 }
 
@@ -60,7 +135,7 @@ pub fn rows<T: Send>(out: &mut [T], width: usize, f: impl Fn(usize, &mut [T]) + 
 
 /// Откуда брать точку `i` из `n`, если `m` клеток лежат на отрезке `start`, `len`: первая из
 /// четырёх клеток и их веса (кубическая выборка Митчелла — Нетравали).
-fn taps(n: usize, start: f32, len: f32, m: usize) -> Vec<(usize, [f32; 4])> {
+pub fn taps(n: usize, start: f32, len: f32, m: usize) -> Vec<(usize, [f32; 4])> {
     let far = |t: f32| (((-7.0 * t + 36.0) * t - 60.0) * t + 32.0) / 18.0;
     let near = |t: f32| ((21.0 * t - 36.0) * t * t + 16.0) / 18.0;
     (0..n)
@@ -150,6 +225,17 @@ pub fn compose(src: &[[f32; 4]], sw: usize, place: [f32; 4], scene: &Scene) -> S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_line_is_done_once() {
+        for (w, h) in [(700, 1), (300, 401), (1000, 997)] {
+            let mut out = vec![0u32; w * h - 3];
+            for _ in 0..50 {
+                bands(&mut out, w, |y, part| part.iter_mut().enumerate().for_each(|(i, o)| *o += (y * w + i) as u32));
+            }
+            assert!(out.iter().enumerate().all(|(i, o)| *o == 50 * i as u32), "{w}x{h}");
+        }
+    }
 
     #[test]
     fn a_flat_effect_stays_flat() {

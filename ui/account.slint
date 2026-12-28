@@ -574,12 +574,13 @@ export component SettingsPage inherits Rectangle {
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: start;
-                    for name[i] in [T.t("Туман"), T.t("Ветер"), T.t("Клубы"), T.t("Без эффекта")]: TuneChip {
+                    for name[i] in [T.t("Без эффекта"), T.t("Дым"), T.t("Из дыма"), T.t("Ветер"), T.t("Клубы")]: TuneChip {
                         text: name;
-                        selected: App.smoke-moves ? App.move-look == i : i == 3;
-                        clicked => { App.set-moves(i == 3 ? -1 : i); }
+                        selected: App.moves == i - 1;
+                        clicked => { App.set-moves(i - 1); }
                     }
                 }
+                if App.moves >= 0: TuneSlider { title: T.t("Скорость перехода"); value <=> App.moves-speed; released => { App.save-moves-speed(); } }
             }
             if App.motion && (App.smoke || App.wave-smoke): VerticalLayout {
                 spacing: 16px;

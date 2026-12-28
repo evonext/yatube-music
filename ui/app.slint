@@ -138,295 +138,302 @@ export component AppWindow inherits Window {
     property <length> bar-y: root.height - pad-r - bar-h;
     property <length> sound-bottom: bar-h > 0 ? bar-y - gap - 16px : root.height - 16px;
 
-    // Фон «Моей волны»: 16 ступеней палитры трека справа налево, как у оригинала.
-    // На паузе все ступени чёрные: сплошная заливка вместо градиента на всё окно.
-    // Живой фон приходит готовым кадром на всё окно, градиент — пока кадра нет или он не нужен.
-    // Кадр один к одному сглаживать незачем: при дробном масштабе это впятеро дороже.
-    if new-vibe && App.smoke-place == 1 && !App.veil-solid: Image {
-        width: 100%;
-        height: 100%;
-        source: App.smoke-frame;
-        image-fit: fill;
-        image-rendering: pixelated;
-    }
-    if new-vibe && App.smoke-place != 1 && App.vibe-frame.width > 0: Image {
-        width: 100%;
-        height: 100%;
-        source: App.vibe-frame;
-        image-fit: fill;
-        image-rendering: pixelated;
-    }
     // Под раскрывшимся полноэкранным плеером градиента не видно, а рисовать его дорого.
     property <float> covered: App.fullscreen ? 1 : 0;
     animate covered { duration: App.fullscreen && App.motion ? 300ms : 0ms; }
-    if new-vibe && covered < 1 && App.smoke-place != 1 && App.vibe-frame.width == 0: Rectangle {
-        property <color> back: App.has-track ? App.tint.mix(#000000, 0.55) : #1c1600;
-        property <bool> flat: App.vibe-stops[0] == App.vibe-stops[15] && App.vibe-stops[0] == App.vibe-stops[7];
-        background: App.wave-smoke && App.motion ? @linear-gradient(270deg, back 0%, back.mix(#000000, 0.5) 45%, #000000 80%)
-            : flat ? App.vibe-stops[0] : @linear-gradient(270deg,
-            App.vibe-stops[0] 0%, App.vibe-stops[1] 10%, App.vibe-stops[2] 19%, App.vibe-stops[3] 25%,
-            App.vibe-stops[4] 30%, App.vibe-stops[5] 34%, App.vibe-stops[6] 37%, App.vibe-stops[7] 40%,
-            App.vibe-stops[8] 42%, App.vibe-stops[9] 44%, App.vibe-stops[10] 47%, App.vibe-stops[11] 50%,
-            App.vibe-stops[12] 54%, App.vibe-stops[13] 60%, App.vibe-stops[14] 67%, App.vibe-stops[15] 75%);
-    }
+    // Пока кадр перехода закрывает окно, под ним ничего не рисуется.
+    Rectangle {
+        width: root.width;
+        height: root.height;
+        visible: !App.veil-solid || App.veil-hidden;
 
-    navbar := Navbar {
-        x: pad;
-        y: top - 16px;
-        width: navbar-w;
-        height: parent.height - self.y - pad-r;
-    }
-
-    content := Rectangle {
-        x: pad + navbar-w + gap;
-        y: new-vibe ? 20px : top;
-        width: parent.width - self.x - pad-r;
-        height: new-vibe ? parent.height - 20px : parent.height - top - pad-r - (bar-h > 0 ? bar-h + gap : 0px);
-        border-radius: new-vibe ? 0 : Theme.radius-size-xl;
-        border-width: new-vibe ? 0 : 1px;
-        border-color: Theme.outline-color-primary-disabled;
-        background: new-vibe ? transparent : Theme.background-color-primary-enabled-content;
-        // На волне пятно выходит за край контента: обрезка дала бы видимую границу.
-        clip: !new-vibe;
-
-        if App.page == Page.list: Fade { rise: 8px; ListPage { } }
-        if App.page == Page.collection: Fade { rise: 8px; CollectionPage { } }
-        if App.page == Page.wave: Fade {
-            rise: 8px;
-            WavePage {
-                spill-top: content.y;
-                spill-left: content.x;
-                spill-right: pad-r;
-                spill-bottom: root.height - content.y - content.height;
-            }
+        // Фон «Моей волны»: 16 ступеней палитры трека справа налево, как у оригинала.
+        // На паузе все ступени чёрные: сплошная заливка вместо градиента на всё окно.
+        // Живой фон приходит готовым кадром на всё окно, градиент — пока кадра нет или он не нужен.
+        // Кадр один к одному сглаживать незачем: при дробном масштабе это впятеро дороже.
+        if new-vibe && App.smoke-place == 1: Image {
+            width: 100%;
+            height: 100%;
+            source: App.smoke-frame;
+            image-fit: fill;
+            image-rendering: pixelated;
         }
-        if App.page == Page.search: Fade { rise: 8px; SearchPage { } }
-        if App.page == Page.artist: Fade { rise: 8px; ArtistPage { } }
-        if App.page == Page.artists: Fade { rise: 8px; MyArtistsPage { } }
-        if App.page == Page.settings: Fade { rise: 8px; SettingsPage { } }
-        if App.page == Page.grid: Fade { rise: 8px; GridPage { } }
-        if App.page == Page.trends || App.page == Page.concerts || App.page == Page.nonmusic || App.page == Page.landing: Fade { rise: 8px; LandingPage { } }
-        if App.page == Page.chart: Fade { rise: 8px; ChartPage { } }
-        if App.page == Page.history: Fade { rise: 8px; HistoryPage { } }
-        if App.page != Page.list && App.page != Page.collection && App.page != Page.wave && App.page != Page.search && App.page != Page.artist && App.page != Page.artists && App.page != Page.settings && App.page != Page.grid && App.page != Page.trends && App.page != Page.concerts && App.page != Page.nonmusic && App.page != Page.chart && App.page != Page.history && App.page != Page.landing: Text {
-            text: T.t("Раздел в разработке");
-            color: Theme.controls-color-primary-text-enabled;
-            font-size: Theme.font-size-headline-xs;
+        if new-vibe && App.smoke-place != 1 && App.vibe-frame.width > 0: Image {
+            width: 100%;
+            height: 100%;
+            source: App.vibe-frame;
+            image-fit: fill;
+            image-rendering: pixelated;
+        }
+        if new-vibe && covered < 1 && App.smoke-place != 1 && App.vibe-frame.width == 0: Rectangle {
+            property <color> back: App.has-track ? App.tint.mix(#000000, 0.55) : #1c1600;
+            property <bool> flat: App.vibe-stops[0] == App.vibe-stops[15] && App.vibe-stops[0] == App.vibe-stops[7];
+            background: App.wave-smoke && App.motion ? @linear-gradient(270deg, back 0%, back.mix(#000000, 0.5) 45%, #000000 80%)
+                : flat ? App.vibe-stops[0] : @linear-gradient(270deg,
+                App.vibe-stops[0] 0%, App.vibe-stops[1] 10%, App.vibe-stops[2] 19%, App.vibe-stops[3] 25%,
+                App.vibe-stops[4] 30%, App.vibe-stops[5] 34%, App.vibe-stops[6] 37%, App.vibe-stops[7] 40%,
+                App.vibe-stops[8] 42%, App.vibe-stops[9] 44%, App.vibe-stops[10] 47%, App.vibe-stops[11] 50%,
+                App.vibe-stops[12] 54%, App.vibe-stops[13] 60%, App.vibe-stops[14] 67%, App.vibe-stops[15] 75%);
         }
 
-        // «Далее» у описания жанра: окно справа снизу в области страницы, подложка прозрачная,
-        // клик мимо закрывает (OverviewBlock_modalOverlay оригинала).
-        if App.overview-open: TouchArea { clicked => { App.overview-open = false; } }
-        if App.overview-open: Fade {
-            x: parent.width - overview.width - Theme.spacer-size-l;
-            y: parent.height - overview.height - Theme.spacer-size-l;
-            width: overview.width;
-            height: overview.height;
-            rise: 8px;
-            overview := OverviewModal { limit: content.height - 2 * Theme.spacer-size-l; }
+        navbar := Navbar {
+            x: pad;
+            y: top - 16px;
+            width: navbar-w;
+            height: parent.height - self.y - pad-r;
         }
-    }
 
-    // Обложка на всё окно: плашка с отступом 13 поверх контента, картинка по центру, крестик 32.
-    if App.cover-open: Fade {
-        x: content.x;
-        y: content.y;
-        width: content.width;
-        height: content.height;
-        Rectangle {
-        border-radius: Theme.radius-size-xl;
-        background: #0000000d;
-        TouchArea { clicked => { App.cover-open = false; } }
-        modal := Rectangle {
-            x: 13px;
-            y: 13px;
-            width: parent.width - 26px;
-            height: parent.height - 26px;
-            border-radius: Theme.radius-size-xl;
-            border-width: 1px;
+        content := Rectangle {
+            x: pad + navbar-w + gap;
+            y: new-vibe ? 20px : top;
+            width: parent.width - self.x - pad-r;
+            height: new-vibe ? parent.height - 20px : parent.height - top - pad-r - (bar-h > 0 ? bar-h + gap : 0px);
+            border-radius: new-vibe ? 0 : Theme.radius-size-xl;
+            border-width: new-vibe ? 0 : 1px;
             border-color: Theme.outline-color-primary-disabled;
-            background: Theme.background-color-primary-enabled-content;
-            TouchArea { }
-            property <length> side: min(self.height - 114px, self.width - 114px);
-            Rectangle {
-                x: (parent.width - parent.side) / 2;
-                y: (parent.height - parent.side) / 2;
-                width: parent.side;
-                height: parent.side;
-                border-radius: Theme.radius-size-m;
-                clip: true;
-                Image { width: parent.width; height: parent.height; source: App.cover-view; image-fit: cover; }
+            background: new-vibe ? transparent : Theme.background-color-primary-enabled-content;
+            // На волне пятно выходит за край контента: обрезка дала бы видимую границу.
+            clip: !new-vibe;
+
+            if App.page == Page.list: Fade { rise: 8px; ListPage { } }
+            if App.page == Page.collection: Fade { rise: 8px; CollectionPage { } }
+            if App.page == Page.wave: Fade {
+                rise: 8px;
+                WavePage {
+                    spill-top: content.y;
+                    spill-left: content.x;
+                    spill-right: pad-r;
+                    spill-bottom: root.height - content.y - content.height;
+                }
             }
-            Rectangle {
-                x: parent.width - 53px;
-                y: 17px;
-                width: 32px;
-                height: 32px;
-                border-radius: 16px;
-                background: close-ta.has-hover ? Theme.controls-color-secondary-default-hovered : #0000001a;
-                animate background { duration: App.motion ? 150ms : 0ms; }
-                Icon { source: Icons.close-small; size: 20px; colorize: Theme.controls-color-primary-text-enabled-variant; }
-                close-ta := TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { App.cover-open = false; } }
+            if App.page == Page.search: Fade { rise: 8px; SearchPage { } }
+            if App.page == Page.artist: Fade { rise: 8px; ArtistPage { } }
+            if App.page == Page.artists: Fade { rise: 8px; MyArtistsPage { } }
+            if App.page == Page.settings: Fade { rise: 8px; SettingsPage { } }
+            if App.page == Page.grid: Fade { rise: 8px; GridPage { } }
+            if App.page == Page.trends || App.page == Page.concerts || App.page == Page.nonmusic || App.page == Page.landing: Fade { rise: 8px; LandingPage { } }
+            if App.page == Page.chart: Fade { rise: 8px; ChartPage { } }
+            if App.page == Page.history: Fade { rise: 8px; HistoryPage { } }
+            if App.page != Page.list && App.page != Page.collection && App.page != Page.wave && App.page != Page.search && App.page != Page.artist && App.page != Page.artists && App.page != Page.settings && App.page != Page.grid && App.page != Page.trends && App.page != Page.concerts && App.page != Page.nonmusic && App.page != Page.chart && App.page != Page.history && App.page != Page.landing: Text {
+                text: T.t("Раздел в разработке");
+                color: Theme.controls-color-primary-text-enabled;
+                font-size: Theme.font-size-headline-xs;
+            }
+
+            // «Далее» у описания жанра: окно справа снизу в области страницы, подложка прозрачная,
+            // клик мимо закрывает (OverviewBlock_modalOverlay оригинала).
+            if App.overview-open: TouchArea { clicked => { App.overview-open = false; } }
+            if App.overview-open: Fade {
+                x: parent.width - overview.width - Theme.spacer-size-l;
+                y: parent.height - overview.height - Theme.spacer-size-l;
+                width: overview.width;
+                height: overview.height;
+                rise: 8px;
+                overview := OverviewModal { limit: content.height - 2 * Theme.spacer-size-l; }
             }
         }
+
+        // Обложка на всё окно: плашка с отступом 13 поверх контента, картинка по центру, крестик 32.
+        if App.cover-open: Fade {
+            x: content.x;
+            y: content.y;
+            width: content.width;
+            height: content.height;
+            Rectangle {
+            border-radius: Theme.radius-size-xl;
+            background: #0000000d;
+            TouchArea { clicked => { App.cover-open = false; } }
+            modal := Rectangle {
+                x: 13px;
+                y: 13px;
+                width: parent.width - 26px;
+                height: parent.height - 26px;
+                border-radius: Theme.radius-size-xl;
+                border-width: 1px;
+                border-color: Theme.outline-color-primary-disabled;
+                background: Theme.background-color-primary-enabled-content;
+                TouchArea { }
+                property <length> side: min(self.height - 114px, self.width - 114px);
+                Rectangle {
+                    x: (parent.width - parent.side) / 2;
+                    y: (parent.height - parent.side) / 2;
+                    width: parent.side;
+                    height: parent.side;
+                    border-radius: Theme.radius-size-m;
+                    clip: true;
+                    Image { width: parent.width; height: parent.height; source: App.cover-view; image-fit: cover; }
+                }
+                Rectangle {
+                    x: parent.width - 53px;
+                    y: 17px;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: close-ta.has-hover ? Theme.controls-color-secondary-default-hovered : #0000001a;
+                    animate background { duration: App.motion ? 150ms : 0ms; }
+                    Icon { source: Icons.close-small; size: 20px; colorize: Theme.controls-color-primary-text-enabled-variant; }
+                    close-ta := TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { App.cover-open = false; } }
+                }
+            }
+            }
         }
-    }
 
-    // Клик по странице закрывает панель. Плеер остаётся поверх этой области.
-    if App.eq-open: TouchArea {
-        clicked => { App.eq-open = false; }
-    }
+        // Клик по странице закрывает панель. Плеер остаётся поверх этой области.
+        if App.eq-open: TouchArea {
+            clicked => { App.eq-open = false; }
+        }
 
-    if bar-h > 0: PlayerBar {
-        x: content.x;
-        y: bar-y;
-        width: content.width;
-        height: bar-h;
-    }
+        if bar-h > 0: PlayerBar {
+            x: content.x;
+            y: bar-y;
+            width: content.width;
+            height: bar-h;
+        }
 
-    if App.fullscreen: Fade {
-        x: 0;
-        y: 0;
-        width: parent.width;
-        height: parent.height;
-        rise: 48px;
-        FullscreenPlayer { }
-    }
+        if App.fullscreen: Fade {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            rise: 48px;
+            FullscreenPlayer { }
+        }
 
-    // Панель открывается над плеером и растёт вверх при включении эквалайзера.
-    if App.eq-open: Fade {
-        x: parent.width - sound.width - 16px;
-        y: sound-bottom - sound.height;
-        width: sound.width;
-        height: sound.height;
-        rise: 8px;
-        sound := SoundSettings { available-height: max(0px, sound-bottom - top); }
-    }
-
-    // «О треке»: панель справа в пределах области контента. Клик мимо закрывает панель.
-    if App.track-about-open: TouchArea {
-        clicked => { App.track-about-open = false; }
-    }
-    if App.track-about-open: Rectangle {
-        x: App.fullscreen ? 0 : content.x + content.border-width;
-        y: App.fullscreen ? 0 : content.y + content.border-width;
-        width: App.fullscreen ? parent.width : content.width - 2 * content.border-width;
-        height: App.fullscreen ? parent.height : content.height - 2 * content.border-width;
-        border-radius: App.fullscreen ? 0 : max(0px, content.border-radius - content.border-width);
-        clip: true;
-        Fade {
-            x: parent.width - self.width - Theme.spacer-size-m;
-            y: Theme.spacer-size-xxxxl;
-            width: 430px;
-            height: max(0px, min(
-                root.height - (App.fullscreen ? 2 * Theme.spacer-size-xxl + Theme.spacer-size-l : 156px),
-                parent.height - self.y - Theme.spacer-size-m
-            ));
+        // Панель открывается над плеером и растёт вверх при включении эквалайзера.
+        if App.eq-open: Fade {
+            x: parent.width - sound.width - 16px;
+            y: sound-bottom - sound.height;
+            width: sound.width;
+            height: sound.height;
             rise: 8px;
-            TrackAboutModal { height: parent.height; }
+            sound := SoundSettings { available-height: max(0px, sound-bottom - top); }
         }
-    }
 
-    // Карточка трека — там же, где «О треке», но без подложки: страницу под ней можно листать.
-    if App.track-card-open && !App.fullscreen: Fade {
-        x: content.x + content.width - self.width - Theme.spacer-size-m;
-        y: content.y + Theme.spacer-size-m;
-        width: 430px;
-        height: max(0px, content.height - 2 * Theme.spacer-size-m);
-        rise: 8px;
-        TrackCard { height: parent.height; }
-    }
-
-    // «Горячие клавиши»: по центру на затемнённой подложке, клик мимо закрывает.
-    if App.shortcuts-open: Rectangle {
-        background: Theme.background-color-primary-enabled-overlay;
-        TouchArea { clicked => { App.shortcuts-open = false; } }
-    }
-    if App.shortcuts-open: Fade {
-        x: (parent.width - shortcuts.width) / 2;
-        y: (parent.height - shortcuts.height) / 2;
-        width: shortcuts.width;
-        height: shortcuts.height;
-        rise: 8px;
-        shortcuts := ShortcutsModal { }
-    }
-
-    // «О приложении»: так же, по центру на подложке (overlayColor «full» у оригинала).
-    if App.about-open: Rectangle {
-        background: Theme.background-color-primary-enabled-overlay;
-        TouchArea { clicked => { App.about-open = false; } }
-    }
-    if App.about-open: Fade {
-        x: (parent.width - about.width) / 2;
-        y: (parent.height - about.height) / 2;
-        width: about.width;
-        height: about.height;
-        rise: 8px;
-        about := AboutModal { limit: root.height - Theme.spacer-size-xxxxl; }
-    }
-
-    if App.menu-open: Fade {
-        x: 0;
-        y: 0;
-        width: parent.width;
-        height: parent.height;
-        TrackMenu { }
-    }
-
-    if App.account-open: Fade {
-        x: 0;
-        y: 0;
-        width: parent.width;
-        height: parent.height;
-        rise: 8px;
-        AccountMenu { }
-    }
-
-    if App.logged-out: LoginScreen {
-        x: 0;
-        y: 0;
-        width: parent.width;
-        height: parent.height;
-    }
-
-    // Перетаскивание окна за полосу заголовка.
-    TouchArea {
-        x: App.fullscreen ? 0 : content.x;
-        y: 0;
-        width: parent.width - self.x - 4 * 46px;
-        height: new-vibe && !App.fullscreen ? 20px : top;
-        pointer-event(e) => {
-            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
-                App.drag-window();
+        // «О треке»: панель справа в пределах области контента. Клик мимо закрывает панель.
+        if App.track-about-open: TouchArea {
+            clicked => { App.track-about-open = false; }
+        }
+        if App.track-about-open: Rectangle {
+            x: App.fullscreen ? 0 : content.x + content.border-width;
+            y: App.fullscreen ? 0 : content.y + content.border-width;
+            width: App.fullscreen ? parent.width : content.width - 2 * content.border-width;
+            height: App.fullscreen ? parent.height : content.height - 2 * content.border-width;
+            border-radius: App.fullscreen ? 0 : max(0px, content.border-radius - content.border-width);
+            clip: true;
+            Fade {
+                x: parent.width - self.width - Theme.spacer-size-m;
+                y: Theme.spacer-size-xxxxl;
+                width: 430px;
+                height: max(0px, min(
+                    root.height - (App.fullscreen ? 2 * Theme.spacer-size-xxl + Theme.spacer-size-l : 156px),
+                    parent.height - self.y - Theme.spacer-size-m
+                ));
+                rise: 8px;
+                TrackAboutModal { height: parent.height; }
             }
         }
-        double-clicked => { App.toggle-maximize(); }
-    }
 
-    if !App.fullscreen && !App.logged-out && !App.mini: TitleSwitch {
-        // Вместе с «Трек / Видео» по центру: в узком окне иначе заденет кнопки справа.
-        x: content.x + (content.width - self.width) / 2 - (App.youtube ? 66px : 0px);
-        y: 3px;
-        left: "Яндекс";
-        right: "YouTube Music";
-        left-w: 106px;
-        right-w: 128px;
-        fill-left: #ffdd2d;
-        fill-right: #e5484d;
-        ink-left: #000000;
-        ink-right: #ffffff;
-        on: App.youtube;
-        chosen(on) => { App.set-youtube(on); }
-    }
-    if App.youtube && !App.fullscreen && !App.logged-out && !App.mini: TitleSwitch {
-        x: content.x + content.width / 2 + 62px;
-        y: 3px;
-        left: T.t("Трек");
-        right: T.t("Видео");
-        left-w: 56px;
-        right-w: 64px;
-        on: App.youtube-video;
-        chosen(on) => { App.set-youtube-video(on); }
+        // Карточка трека — там же, где «О треке», но без подложки: страницу под ней можно листать.
+        if App.track-card-open && !App.fullscreen: Fade {
+            x: content.x + content.width - self.width - Theme.spacer-size-m;
+            y: content.y + Theme.spacer-size-m;
+            width: 430px;
+            height: max(0px, content.height - 2 * Theme.spacer-size-m);
+            rise: 8px;
+            TrackCard { height: parent.height; }
+        }
+
+        // «Горячие клавиши»: по центру на затемнённой подложке, клик мимо закрывает.
+        if App.shortcuts-open: Rectangle {
+            background: Theme.background-color-primary-enabled-overlay;
+            TouchArea { clicked => { App.shortcuts-open = false; } }
+        }
+        if App.shortcuts-open: Fade {
+            x: (parent.width - shortcuts.width) / 2;
+            y: (parent.height - shortcuts.height) / 2;
+            width: shortcuts.width;
+            height: shortcuts.height;
+            rise: 8px;
+            shortcuts := ShortcutsModal { }
+        }
+
+        // «О приложении»: так же, по центру на подложке (overlayColor «full» у оригинала).
+        if App.about-open: Rectangle {
+            background: Theme.background-color-primary-enabled-overlay;
+            TouchArea { clicked => { App.about-open = false; } }
+        }
+        if App.about-open: Fade {
+            x: (parent.width - about.width) / 2;
+            y: (parent.height - about.height) / 2;
+            width: about.width;
+            height: about.height;
+            rise: 8px;
+            about := AboutModal { limit: root.height - Theme.spacer-size-xxxxl; }
+        }
+
+        if App.menu-open: Fade {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            TrackMenu { }
+        }
+
+        if App.account-open: Fade {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            rise: 8px;
+            AccountMenu { }
+        }
+
+        if App.logged-out: LoginScreen {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+        }
+
+        // Перетаскивание окна за полосу заголовка.
+        TouchArea {
+            x: App.fullscreen ? 0 : content.x;
+            y: 0;
+            width: parent.width - self.x - 4 * 46px;
+            height: new-vibe && !App.fullscreen ? 20px : top;
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    App.drag-window();
+                }
+            }
+            double-clicked => { App.toggle-maximize(); }
+        }
+
+        if !App.fullscreen && !App.logged-out && !App.mini: TitleSwitch {
+            // Вместе с «Трек / Видео» по центру: в узком окне иначе заденет кнопки справа.
+            x: content.x + (content.width - self.width) / 2 - (App.youtube ? 66px : 0px);
+            y: 3px;
+            left: "Яндекс";
+            right: "YouTube Music";
+            left-w: 106px;
+            right-w: 128px;
+            fill-left: #ffdd2d;
+            fill-right: #e5484d;
+            ink-left: #000000;
+            ink-right: #ffffff;
+            on: App.youtube;
+            chosen(on) => { App.set-youtube(on); }
+        }
+        if App.youtube && !App.fullscreen && !App.logged-out && !App.mini: TitleSwitch {
+            x: content.x + content.width / 2 + 62px;
+            y: 3px;
+            left: T.t("Трек");
+            right: T.t("Видео");
+            left-w: 56px;
+            right-w: 64px;
+            on: App.youtube-video;
+            chosen(on) => { App.set-youtube-video(on); }
+        }
     }
 
     // Дым перехода — поверх всего, кроме кнопок окна.

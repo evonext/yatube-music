@@ -127,9 +127,10 @@ pub struct Config {
     pub wave_smoke: bool,
     /// Лента вайбов слева на «Моей волне».
     pub wave_wheel: bool,
-    /// Большой плеер, трек и текст меняются с эффектом, и с каким: 0 туман, 1 ветер, 2 клубы.
-    pub smoke_moves: bool,
-    pub move_look: i32,
+    /// С каким эффектом меняются большой плеер, трек и текст: −1 без эффекта, 0 дым, 1 из дыма,
+    /// 2 ветер, 3 клубы. И во сколько раз быстрее обычного.
+    pub moves: i32,
+    pub moves_speed: f32,
     /// Ручки дыма: густота, удар баса и скорость, 1 — обычные.
     pub smoke_density: f32,
     pub smoke_kick: f32,
@@ -197,8 +198,8 @@ impl Default for Config {
             smoke: true,
             wave_smoke: true,
             wave_wheel: true,
-            smoke_moves: true,
-            move_look: 0,
+            moves: -1,
+            moves_speed: 1.0,
             smoke_density: 1.0,
             smoke_kick: 1.0,
             smoke_speed: 1.0,

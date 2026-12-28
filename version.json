@@ -1,12 +1,12 @@
 {
-  "version": 25,
-  "notes": "Windows: переходы стали лёгкими. Новый туман вместо ветра, а ветер, клубы и «без эффекта» выбираются в настройках.",
+  "version": 26,
+  "notes": "Windows: новые переходы «Дым» и «Из дыма», скорость настраивается. Ветер стал легче. Переходы по умолчанию выключены: Настройки, «Переходы».",
   "files": {
     "windows": {
-      "version": 25,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-25/YaTube-Music.exe",
-      "size": 30495744,
-      "sha256": "dc26746ad907c51b4fb952594436cdae9097841a68c68541885455927c94dcb6"
+      "version": 26,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-26/YaTube-Music.exe",
+      "size": 30570496,
+      "sha256": "4a290499c9f3db8a4689a17d35baa7f43803d09ba9a5f7b71627dff019f856dd"
     },
     "androidtv": {
       "version": 22,

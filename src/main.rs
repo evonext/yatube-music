@@ -17,8 +17,9 @@ mod mix;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod extensions;
 mod flac;
+mod burst;
+mod clouds;
 mod gust;
-mod mist;
 mod gui;
 mod history;
 mod i18n;
@@ -29,6 +30,7 @@ mod mpris;
 mod net;
 mod output;
 mod paint;
+mod veil;
 mod palette;
 mod player;
 mod save;

@@ -18,8 +18,8 @@ const M: usize = 4 * FINE;
 pub const FW: usize = W - 2 * M;
 pub const FH: usize = H - 2 * M;
 const K: usize = 3 * FINE;
-const VW: usize = W / K;
-const VH: usize = H / K;
+pub const VW: usize = W / K;
+pub const VH: usize = H / K;
 /// Сколько струй выбивает удар.
 const JETS: usize = 16;
 
@@ -87,7 +87,7 @@ static PUSH: Mutex<Option<([f32; 2], f32)>> = Mutex::new(None);
 #[allow(dead_code)]
 pub static CALM: AtomicBool = AtomicBool::new(false);
 
-/// Туман расходится: дым под ним стоит, чтобы не отнимать кадры.
+/// Кадры собирает переход: дым под ним стоит, чтобы не отнимать процессор.
 #[allow(dead_code)]
 pub static HOLD: AtomicBool = AtomicBool::new(false);
 
@@ -135,7 +135,14 @@ pub fn spawn(view: Arc<Mutex<View>>, bass: fn() -> f32, show: impl Fn(SharedPixe
             last = now;
             let spent = now.elapsed();
             let rest = if CALM.load(Ordering::Relaxed) { 66 } else { 33 };
-            std::thread::sleep(Duration::from_millis(rest).saturating_sub(spent).max(spent));
+            // Сменился экран — его дым нужен сразу, переход ждёт.
+            let until = Instant::now() + Duration::from_millis(rest).saturating_sub(spent).max(spent);
+            while let Some(left) = until.checked_duration_since(Instant::now()) {
+                std::thread::sleep(left.min(Duration::from_millis(4)));
+                if view.lock().unwrap_or_else(|e| e.into_inner()).place != v.place {
+                    break;
+                }
+            }
         }
     });
 }
@@ -251,7 +258,8 @@ impl Smoke {
         self.time += dt;
         self.emit(dt, bass.is_some(), cover);
         self.forces(dt);
-        self.project();
+        let [div, next, ..] = &mut self.tmp;
+        project(&mut self.u, &mut self.v, &mut self.p, div, next);
         self.advect(dt, cover);
     }
 
@@ -391,38 +399,6 @@ impl Smoke {
         v.iter_mut().for_each(|v| *v *= drag);
     }
 
-    /// Убрать расхождение скоростей: дым не сжимается, а закручивается.
-    fn project(&mut self) {
-        let (u, v, p) = (&mut self.u, &mut self.v, &mut self.p);
-        let [div, next, ..] = &mut self.tmp;
-        for y in 1..VH - 1 {
-            for x in 1..VW - 1 {
-                let i = y * VW + x;
-                div[i] = 0.5 * (u[i + 1] - u[i - 1] + v[i + VW] - v[i - VW]);
-            }
-        }
-        next.fill(0.0);
-        // Давление остаётся с прошлого кадра, поэтому хватает немногих проходов.
-        for _ in 0..16 {
-            for y in 1..VH - 1 {
-                let row = y * VW;
-                let (up, mid, down) = (&p[row - VW..row], &p[row..row + VW], &p[row + VW..row + 2 * VW]);
-                let (out, div) = (&mut next[row..row + VW], &div[row..row + VW]);
-                for x in 1..VW - 1 {
-                    out[x] = 0.25 * (mid[x - 1] + mid[x + 1] + up[x] + down[x] - div[x]);
-                }
-            }
-            std::mem::swap(p, next);
-        }
-        for y in 1..VH - 1 {
-            for x in 1..VW - 1 {
-                let i = y * VW + x;
-                u[i] -= 0.5 * (p[i + 1] - p[i - 1]);
-                v[i] -= 0.5 * (p[i + VW] - p[i - VW]);
-            }
-        }
-    }
-
     fn advect(&mut self, dt: f32, [cx, cy, half]: [f32; 3]) {
         // Удар ещё и раздвигает весь дым от обложки, как хлопок динамика.
         let push = (self.push * 110.0 + 11.0) * half;
@@ -517,10 +493,40 @@ impl Smoke {
     }
 }
 
+/// Убрать расхождение скоростей: дым не сжимается, а закручивается.
+pub fn project(u: &mut [f32], v: &mut [f32], p: &mut Vec<f32>, div: &mut [f32], next: &mut Vec<f32>) {
+    for y in 1..VH - 1 {
+        for x in 1..VW - 1 {
+            let i = y * VW + x;
+            div[i] = 0.5 * (u[i + 1] - u[i - 1] + v[i + VW] - v[i - VW]);
+        }
+    }
+    next.fill(0.0);
+    // Давление остаётся с прошлого кадра, поэтому хватает немногих проходов.
+    for _ in 0..16 {
+        for y in 1..VH - 1 {
+            let row = y * VW;
+            let (up, mid, down) = (&p[row - VW..row], &p[row..row + VW], &p[row + VW..row + 2 * VW]);
+            let (out, div) = (&mut next[row..row + VW], &div[row..row + VW]);
+            for x in 1..VW - 1 {
+                out[x] = 0.25 * (mid[x - 1] + mid[x + 1] + up[x] + down[x] - div[x]);
+            }
+        }
+        std::mem::swap(p, next);
+    }
+    for y in 1..VH - 1 {
+        for x in 1..VW - 1 {
+            let i = y * VW + x;
+            u[i] -= 0.5 * (p[i + 1] - p[i - 1]);
+            v[i] -= 0.5 * (p[i + VW] - p[i - VW]);
+        }
+    }
+}
+
 /// Строка `y` частой сетки из редкой, линейно.
-fn stretch(src: &[f32], y: usize, out: &mut [f32; W]) {
+pub fn stretch<const N: usize>(src: &[f32], y: usize, out: &mut [f32; N]) {
     let at = |c: usize, n: usize| {
-        let c = ((c as f32 + 0.5) / K as f32 - 0.5).clamp(0.0, n as f32 - 1.001);
+        let c = ((c as f32 + 0.5) / (N / VW) as f32 - 0.5).clamp(0.0, n as f32 - 1.001);
         (c as usize, c - c as usize as f32)
     };
     let (iy, ty) = at(y, VH);
@@ -534,7 +540,7 @@ fn stretch(src: &[f32], y: usize, out: &mut [f32; W]) {
 
 /// Веса четырёх соседей для кубической выборки: Катмулл — Ром с каплей B-сплайна, чтобы пряди
 /// со временем смягчались. Обычная линейная выборка за секунду размывает дым в туман.
-fn weights(t: &[f32; W], out: &mut [[f32; W]; 4]) {
+pub fn weights<const N: usize>(t: &[f32; N], out: &mut [[f32; N]; 4]) {
     const B: f32 = 0.1;
     const C: f32 = 1.0 - B;
     // Многочлены от дробной части, младшая степень первой.
@@ -551,7 +557,7 @@ fn weights(t: &[f32; W], out: &mut [[f32; W]; 4]) {
     }
 }
 
-fn linear(src: &[f32], x: f32, y: f32) -> f32 {
+pub fn linear(src: &[f32], x: f32, y: f32) -> f32 {
     let (x, y) = (x.clamp(0.0, VW as f32 - 1.001), y.clamp(0.0, VH as f32 - 1.001));
     let (ix, iy) = (x as usize, y as usize);
     let (i, tx, ty) = (iy * VW + ix, x - ix as f32, y - iy as f32);
