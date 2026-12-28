@@ -39,9 +39,10 @@ m = json.loads(read('web/manifest.json'))
 m['version'] = V + '.0'
 write('manifest.json', json.dumps({**m, 'key': KEY, 'minimum_chrome_version': '116', 'background': {'service_worker': 'background.js'}}, ensure_ascii=False, indent=2))
 shutil.copytree(OUT, 'target/web/firefox')
+# FIX=1 даёт 22.1: Mozilla не принимает один и тот же номер дважды.
 # Своих серверов нет, но вход и поиск уходят в Яндекс: Mozilla просит сказать об этом при установке.
 gecko = {'id': 'yatube-music@evonext.github.io', 'update_url': 'https://raw.githubusercontent.com/evonext/yatube-music/main/firefox-updates.json', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['authenticationInfo', 'searchTerms']}}
-open('target/web/firefox/manifest.json', 'w', encoding='utf-8').write(json.dumps({**m, 'background': {'scripts': ['background.js']}, 'browser_specific_settings': {'gecko': gecko}}, ensure_ascii=False, indent=2))
+open('target/web/firefox/manifest.json', 'w', encoding='utf-8').write(json.dumps({**m, 'version': f"{V}.{os.environ.get('FIX', '0')}", 'background': {'scripts': ['background.js']}, 'browser_specific_settings': {'gecko': gecko}}, ensure_ascii=False, indent=2))
 PY
 for f in target/web/chrome/js/*.js target/web/chrome/background.js; do node --check "$f"; done
 (cd target/web/chrome && zip -q -r -9 -X ../chrome.zip .)
