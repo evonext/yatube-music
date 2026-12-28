@@ -496,8 +496,9 @@ export component WavePage inherits Rectangle {
     in property <length> spill-right;
     in property <length> spill-bottom;
     // Раскладка оригинала: колесо — левые 40%, справа мета с отступами 24 и 48.
-    property <length> wheel-w: root.width * 0.4;
-    property <length> text-x: wheel-w + 24px;
+    // Ленту вайбов можно убрать: плеер тогда занимает всю ширину и стоит посередине.
+    property <length> wheel-w: App.wave-wheel ? root.width * 0.4 : 0px;
+    property <length> text-x: App.wave-wheel ? wheel-w + 24px : 48px;
     property <length> text-w: root.width - text-x - 48px;
     property <length> cx: text-x + text-w / 2;
     property <bool> paused: App.has-track && !App.playing;
@@ -543,7 +544,7 @@ export component WavePage inherits Rectangle {
         x: spill-left + cx,
         y: spill-top + 432px + dp,
         blob: spill-top + 284px + db,
-        side: text-w * 2.5,
+        side: min(text-w, root.width * 0.6) * 2.5,
         left: spill-left,
         wheel: wheel-w,
     };
@@ -558,6 +559,7 @@ export component WavePage inherits Rectangle {
 
     // Колесо вайбов: бесконечная лента, крутится колёсиком мыши.
     wheel := Rectangle {
+        visible: App.wave-wheel;
         x: 0;
         y: 0;
         width: wheel-w;
@@ -587,7 +589,7 @@ export component WavePage inherits Rectangle {
                 wheel.move-to(wheel.offset - e.delta-y * (App.linux ? 0.5 : 0.3) / wheel.slide-h, false);
                 accept
             }
-            for k in (wheel.n > 0 ? wheel.slot-count : 0): WheelSlot {
+            for k in (wheel.n > 0 && App.wave-wheel ? wheel.slot-count : 0): WheelSlot {
                 // Меняем карточку, когда слот уже ушёл за край колеса.
                 property <int> ordinal: k + ceil((wheel.first - k) / wheel.slot-count) * wheel.slot-count;
                 property <int> idx: mod(mod(ordinal, wheel.n) + wheel.n, wheel.n);
@@ -740,7 +742,7 @@ export component WavePage inherits Rectangle {
                 }
             }
             Text {
-                width: parent.width - 52px;
+                width: parent.width - 2 * 56px;
                 text: App.title;
                 horizontal-alignment: center;
                 overflow: elide;
@@ -764,6 +766,27 @@ export component WavePage inherits Rectangle {
                     if self.pressed {
                         root.drag-progress = max(0, min(1, self.mouse-x / self.width));
                     }
+                }
+            }
+            // Развернуть большой плеер: дым перехода идёт отсюда.
+            Rectangle {
+                x: parent.width - 56px;
+                y: 8px;
+                width: 48px;
+                height: 48px;
+                border-radius: 24px;
+                background: up-ta.has-hover ? #ffffff1a : transparent;
+                animate background { duration: App.motion ? Theme.duration-transition : 0ms; easing: ease; }
+                Icon {
+                    source: Icons.arrow-down;
+                    size: 24px;
+                    colorize: up-ta.has-hover ? #ffffff : #ffffffb3;
+                    transform-rotation: 180deg;
+                    animate colorize { duration: App.motion ? Theme.duration-transition : 0ms; easing: ease; }
+                }
+                up-ta := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { App.open-fullscreen(0); }
                 }
             }
             // Подсказка времени: у бегунка при перемотке, у курсора при наведении.
@@ -855,6 +878,25 @@ export component WavePage inherits Rectangle {
         bg-ta := TouchArea {
             mouse-cursor: MouseCursor.pointer;
             clicked => { App.setting("wave-smoke"); }
+        }
+    }
+
+    // Лента вайбов слева: убрать или вернуть.
+    Rectangle {
+        x: parent.width - ver.preferred-width - 16px - 8px - self.width - (App.motion ? 42px : 0px);
+        y: parent.height - 38px;
+        width: 34px;
+        height: 26px;
+        border-radius: 13px;
+        background: wheel-ta.has-hover ? #ffffff29 : #ffffff14;
+        Icon {
+            source: @image-url("../icons/wheel.svg");
+            size: 16px;
+            colorize: App.wave-wheel ? #ffffffcc : #ffffff52;
+        }
+        wheel-ta := TouchArea {
+            mouse-cursor: MouseCursor.pointer;
+            clicked => { App.setting("wave-wheel"); }
         }
     }
 

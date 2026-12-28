@@ -621,6 +621,20 @@ export global App {
     in property <int> smoke-place;
     // Фон «Моей волны»: дым вместо пятна.
     in property <bool> wave-smoke;
+    // Лента вайбов слева на «Моей волне». Без неё плеер встаёт посередине.
+    in property <bool> wave-wheel: true;
+    // Дымовая завеса переходов (`src/veil.rs`): включена ли, идёт ли сейчас, кадр и его место.
+    // Пока она идёт, новое под ней появляется сразу, без своих проявлений.
+    in property <bool> smoke-moves;
+    in property <bool> veiled;
+    in property <image> veil;
+    // Во всё окно; кадр точка в точку с экраном.
+    in property <bool> veil-whole;
+    in property <bool> veil-sharp;
+    in property <length> veil-x;
+    in property <length> veil-y;
+    in property <length> veil-w;
+    in property <length> veil-h;
     // Ручки дыма, 1 — обычные; цвет: 0 обложка, 1 белый, 2 переливается.
     in-out property <float> smoke-density: 1;
     in-out property <float> smoke-kick: 1;
@@ -674,6 +688,9 @@ export global App {
 
     callback navigate(Page);
     callback open-fullscreen(int);
+    callback close-fullscreen();
+    // Обложка, очередь или текст в открытом плеере.
+    callback turn-fullscreen(int);
     callback open-track-menu(length, length);
     callback menu-action(string);
     callback menu-playlist(int);

@@ -429,6 +429,17 @@ export component AppWindow inherits Window {
         chosen(on) => { App.set-youtube-video(on); }
     }
 
+    // Дым перехода — поверх всего, кроме кнопок окна.
+    if App.veiled && App.veil.width > 0: Image {
+        x: App.veil-whole ? 0 : App.veil-x;
+        y: App.veil-whole ? 0 : App.veil-y;
+        width: App.veil-whole ? root.width : App.veil-w;
+        height: App.veil-whole ? root.height : App.veil-h;
+        source: App.veil;
+        image-fit: fill;
+        image-rendering: App.veil-sharp ? ImageRendering.pixelated : ImageRendering.smooth;
+    }
+
     HorizontalLayout {
         x: parent.width - 4 * 46px;
         y: 0;

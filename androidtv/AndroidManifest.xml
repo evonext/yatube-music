@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.spolzermod.yamusicrs.tv"
-    android:versionCode="22000"
-    android:versionName="22">
+    android:versionCode="23000"
+    android:versionName="23">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
     <!-- Обновляет само себя. -->

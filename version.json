@@ -1,7 +1,13 @@
 {
-  "version": 22,
-  "notes": "Расширение для Chrome и Firefox. На Android ТВ дым больше не замирает. Название трека без тени.",
+  "version": 23,
+  "notes": "Windows: дымные переходы, стрелка в большой плеер с «Моей волны», ленту вайбов можно убрать, текст песни без прямоугольника за ним.",
   "files": {
+    "windows": {
+      "version": 23,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-23/YaTube-Music.exe",
+      "size": 30396416,
+      "sha256": "d40386f929e8b7556a86e1a650f10e4dca4f2c7ed9b216ba75ec5b6a26ee9672"
+    },
     "androidtv": {
       "version": 22,
       "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-22/YaTube-Music-AndroidTV.apk",

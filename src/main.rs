@@ -43,6 +43,7 @@ mod uncensor;
 mod update;
 #[cfg(windows)]
 mod tray;
+mod veil;
 mod vibe;
 mod yandex_id;
 mod ynison;

@@ -154,7 +154,7 @@ component Poster inherits Rectangle {
                 y: 16px;
                 icon: Icons.queue-m;
                 ink: App.fs-mode == 1 ? #ffffff : #ffffff80;
-                clicked => { App.fs-mode = App.fs-mode == 1 ? 0 : 1; }
+                clicked => { App.turn-fullscreen(App.fs-mode == 1 ? 0 : 1); }
             }
             // «Перемешать» слева, зеркально к повтору, как в SonataFullscreenControlsDesktop
             // оригинала; в волне её нет (canShuffle).
@@ -201,7 +201,7 @@ component Poster inherits Rectangle {
                 icon: Icons.lyrics-m;
                 enabled: App.has-lyrics;
                 ink: App.fs-mode == 2 ? #ffffff : #ffffff80;
-                clicked => { App.fs-mode = App.fs-mode == 2 ? 0 : 2; }
+                clicked => { App.turn-fullscreen(App.fs-mode == 2 ? 0 : 2); }
             }
             RoundButton { x: 320px; y: 320px; icon: App.liked ? Icons.liked-m : Icons.like-m; clicked => { App.like(); } }
         }
@@ -374,11 +374,16 @@ component SyncLyrics inherits Rectangle {
     changed epoch => { free-y = 0; row-y = 0; }
     property <length> offset: scrolled ? free-y : slide-y;
     animate offset { duration: App.motion ? 300ms : 0ms; easing: ease; }
-    clip: true;
     // Появление — через прозрачность детей: opacity здесь стоила бы слоя на всю панель.
-    property <float> appear: App.motion ? 0 : 1;
-    animate appear { duration: App.motion ? 800ms : 0ms; easing: ease-in-out; }
+    property <float> appear: App.motion && !App.veiled ? 0 : 1;
+    animate appear { duration: App.motion && !App.veiled ? 800ms : 0ms; easing: ease-in-out; }
     init => { appear = 1; }
+    // К верхнему и нижнему краю строки тают сами, на 80px. Полоска цвета плеера поверх
+    // текста, как в оригинале, на дыму видна прямоугольником. Обрезки нет: хвост длинной
+    // строки иначе кончался бы ровной линией.
+    pure function edge(top: length, h: length) -> float {
+        return max(0, min(1, min((list.y + top + h / 2) / 80px, (root.height - list.y - top - h / 2) / 80px)));
+    }
 
     TouchArea {
         scroll-event(e) => {
@@ -438,7 +443,7 @@ component SyncLyrics inherits Rectangle {
             property <bool> target: i + 1 == root.slide;
             text: l.text;
             font-size: root.font;
-            fade: root.appear;
+            fade: root.appear * (i == root.cur ? 1 : root.edge(self.y, self.height));
             active: i == root.cur;
             clickable: root.scrolled;
             shade: root.scrolled ? 1
@@ -454,7 +459,7 @@ component SyncLyrics inherits Rectangle {
             changed y => { if self.target { root.row-y = self.y; } }
             clicked => { App.seek-lyric(i); }
         }
-        VerticalLayout {
+        credits := VerticalLayout {
             padding-top: root.window-width * 0.0625;
             if App.lyrics-writers != "": Text {
                 text: T.t("Авторы: ") + App.lyrics-writers;
@@ -462,7 +467,7 @@ component SyncLyrics inherits Rectangle {
                 horizontal-alignment: center;
                 font-size: max(16px, root.window-width * 0.0125);
                 font-weight: 500;
-                color: #ffffff.with-alpha(0.5 * root.appear);
+                color: #ffffff.with-alpha(0.5 * root.appear * root.edge(credits.y + self.y, self.height));
             }
             if App.lyrics-source != "": Text {
                 text: T.t("Источник: ") + App.lyrics-source;
@@ -470,25 +475,10 @@ component SyncLyrics inherits Rectangle {
                 horizontal-alignment: center;
                 font-size: max(16px, root.window-width * 0.0125);
                 font-weight: 500;
-                color: #ffffff.with-alpha(0.5 * root.appear);
+                color: #ffffff.with-alpha(0.5 * root.appear * root.edge(credits.y + self.y, self.height));
             }
         }
     }
-
-    // Затухание сверху и снизу цветом плеера, 5rem.
-    Rectangle {
-        y: 0;
-        height: 80px;
-        cache-rendering-hint: App.motion;
-        background: @linear-gradient(180deg, App.tint 0%, App.tint.transparentize(1) 100%);
-    }
-    Rectangle {
-        y: parent.height - 80px;
-        height: 80px;
-        cache-rendering-hint: App.motion;
-        background: @linear-gradient(0deg, App.tint 0%, App.tint.transparentize(1) 100%);
-    }
-
 }
 
 export component FullscreenPlayer inherits Rectangle {
@@ -500,7 +490,7 @@ export component FullscreenPlayer inherits Rectangle {
         init => { self.focus(); }
         key-pressed(e) => {
             if e.text == Key.Escape {
-                App.fullscreen = false;
+                App.close-fullscreen();
                 return accept;
             }
             reject
@@ -612,6 +602,6 @@ export component FullscreenPlayer inherits Rectangle {
     CornerButton {
         x: root.width - 93px;
         icon: Icons.arrow-down;
-        clicked => { App.fullscreen = false; }
+        clicked => { App.close-fullscreen(); }
     }
 }

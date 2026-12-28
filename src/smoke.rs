@@ -517,7 +517,7 @@ fn linear(src: &[f32], x: f32, y: f32) -> f32 {
 }
 
 /// Плавный шум 0…1.
-fn noise(x: f32, y: f32) -> f32 {
+pub fn noise(x: f32, y: f32) -> f32 {
     let hash = |x: i32, y: i32| {
         let n = x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263);
         let n = (n ^ (n as u32 >> 13) as i32).wrapping_mul(1_274_126_177);

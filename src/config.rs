@@ -125,6 +125,10 @@ pub struct Config {
     pub smoke: bool,
     /// Фон «Моей волны»: дым вместо пятна.
     pub wave_smoke: bool,
+    /// Лента вайбов слева на «Моей волне».
+    pub wave_wheel: bool,
+    /// Большой плеер, обложка и текст меняются через дым.
+    pub smoke_moves: bool,
     /// Ручки дыма: густота, удар баса и скорость, 1 — обычные.
     pub smoke_density: f32,
     pub smoke_kick: f32,
@@ -191,6 +195,8 @@ impl Default for Config {
             dj: true,
             smoke: true,
             wave_smoke: true,
+            wave_wheel: true,
+            smoke_moves: true,
             smoke_density: 1.0,
             smoke_kick: 1.0,
             smoke_speed: 1.0,

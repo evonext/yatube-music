@@ -529,6 +529,13 @@ export component SettingsPage inherits Rectangle {
                     TuneChip { text: T.t("Пятно"); selected: !App.wave-smoke; clicked => { if App.wave-smoke { App.setting("wave-smoke"); } } }
                 }
             }
+            SettingItem {
+                title: T.t("Лента вайбов");
+                desc: T.t("Карточки слева на «Моей волне». Без них плеер стоит посередине");
+                toggle: true;
+                on: App.wave-wheel;
+                clicked => { App.setting("wave-wheel"); }
+            }
             if !App.wave-smoke || !App.motion: SettingItem {
                 title: T.t("Движение волны");
                 desc: T.t("Пятно «Моей волны» откликается на музыку. Нагружает процессор");
@@ -556,6 +563,13 @@ export component SettingsPage inherits Rectangle {
                 toggle: true;
                 on: App.smoke;
                 clicked => { App.setting("smoke"); }
+            }
+            if App.motion: SettingItem {
+                title: T.t("Дымные переходы");
+                desc: T.t("Плеер, обложка и текст появляются из дыма");
+                toggle: true;
+                on: App.smoke-moves;
+                clicked => { App.setting("smoke-moves"); }
             }
             if App.motion && (App.smoke || App.wave-smoke): VerticalLayout {
                 spacing: 16px;

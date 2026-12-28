@@ -419,7 +419,7 @@ impl Ctx {
             Action::Shuffle => app.invoke_toggle_shuffle(),
             Action::Fullscreen => {
                 if app.get_fullscreen() {
-                    app.set_fullscreen(false);
+                    app.invoke_close_fullscreen();
                 } else {
                     // Как кнопка полноэкранного режима в плеере.
                     app.invoke_open_fullscreen(0);
