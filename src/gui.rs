@@ -130,7 +130,7 @@ struct State {
     vibe: VibeAnim,
     /// Дым полноэкранного плеера: поток считает его, пока это значение есть.
     smoke: Option<Arc<Mutex<crate::smoke::View>>>,
-    /// Порыв, который сдувает старый экран.
+    /// Переход, который идёт сейчас.
     gust: Option<(u64, Arc<crate::gust::Signals>)>,
     /// Куда подует при смене трека: назад — слева направо.
     back: bool,
@@ -2143,6 +2143,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     app.set_wave_smoke(cfg.wave_smoke);
     app.set_wave_wheel(cfg.wave_wheel);
     app.set_smoke_moves(cfg.smoke_moves);
+    app.set_move_look(cfg.move_look);
     app.set_smoke_density(cfg.smoke_density);
     app.set_smoke_kick(cfg.smoke_kick);
     app.set_smoke_speed(cfg.smoke_speed);
@@ -2272,6 +2273,22 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         with_ctx(|c| c.st.borrow_mut().back = true);
         p.send(Cmd::Prev)
     });
+    app.on_set_moves(|look| with_ctx(|c| {
+        let ui = c.ui();
+        let app = ui.global::<App>();
+        app.set_smoke_moves(look >= 0);
+        if look >= 0 {
+            app.set_move_look(look);
+        }
+        {
+            let mut st = c.st.borrow_mut();
+            st.cfg.smoke_moves = look >= 0;
+            st.cfg.move_look = app.get_move_look();
+            st.cfg.save();
+        }
+        // Показать выбранное тут же.
+        c.whoosh(Wind::Side(-1.0), 0.28, |_| {});
+    }));
     app.on_save_smoke(|| with_ctx(|c| {
         let ui = c.ui();
         let app = ui.global::<App>();
@@ -3817,13 +3834,6 @@ impl Ctx {
                 }
                 self.sync_smoke();
             }
-            "smoke-moves" => {
-                let on = !app.get_smoke_moves();
-                app.set_smoke_moves(on);
-                let mut st = self.st.borrow_mut();
-                st.cfg.smoke_moves = on;
-                st.cfg.save();
-            }
             "wave-wheel" => {
                 let on = !app.get_wave_wheel();
                 let turn = move |c: &Rc<Self>| {
@@ -4788,8 +4798,8 @@ impl Ctx {
         });
     }
 
-    /// Поменять экран порывом ветра: старый сдувает, он рассыпается в дым, под ним сразу новый.
-    /// Без дымных переходов, в «Лёгком» режиме и пока окна не видно — просто поменять.
+    /// Поменять экран с эффектом из настроек: туман, ветер или клубы. Без эффектов, в «Лёгком»
+    /// режиме и пока окна не видно — просто поменять. `wind` — откуда, `time` — сила ветра.
     fn whoosh(self: &Rc<Self>, wind: Wind, time: f32, swap: impl FnOnce(&Rc<Self>)) {
         let ready = self.freeze(wind, time);
         swap(self);
@@ -4801,6 +4811,7 @@ impl Ctx {
     /// Оставить на экране снимок того, что сейчас, пока под ним всё меняется. Дальше — `release`.
     fn freeze(self: &Rc<Self>, wind: Wind, time: f32) -> bool {
         use crate::gust::{self, Gust};
+        use crate::mist::{self, Look, Mist};
         let ui = self.ui();
         let app = ui.global::<App>();
         let w = ui.window();
@@ -4811,56 +4822,83 @@ impl Ctx {
         if !app.get_smoke_moves() || self.lite.get() || !shown || app.get_logged_out() || app.get_mini() {
             return false;
         }
-        // Прошлый порыв, если он ещё идёт, попадает на снимок и уносится вместе со всем.
+        // Прошлый переход, если он ещё идёт, попадает на снимок и уходит вместе со всем.
         let Ok(pic) = w.take_snapshot() else { return false };
         if pic.width() < 64 || pic.height() < 64 {
             return false;
         }
         self.drop_gust();
         let k = w.scale_factor();
+        let (pw, ph) = (pic.width() as f32, pic.height() as f32);
         let accent = if app.get_has_track() { app.get_accent() } else { Color::from_rgb_u8(255, 204, 0) };
         let (h, s, _) = hsl([accent.red(), accent.green(), accent.blue()]);
-        let [_, lit] = crate::smoke::colors(app.get_smoke_color(), (h, s), false);
+        let [deep, lit] = crate::smoke::colors(app.get_smoke_color(), (h, s), false);
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.subsec_nanos() ^ d.as_secs() as u32);
         let signals = Arc::new(gust::Signals::default());
         self.st.borrow_mut().gust = Some((id, signals.clone()));
-        app.set_veil_sharp(true);
         app.set_veil(Image::from_rgba8_premultiplied(pic.clone()));
         app.set_veiled(true);
-        let wind = match wind {
-            Wind::From(at) => Wind::From(at.map(|v| v * k)),
-            side => side,
-        };
-        // Дым на фоне сдувает туда же.
         crate::smoke::CALM.store(true, Ordering::Relaxed);
-        crate::smoke::push(match wind {
-            Wind::From([x, y]) => ([x / pic.width() as f32, y / pic.height() as f32], 0.0),
-            Wind::Side(s) => ([0.5, 0.5], s),
-        });
         let weak = self.ui.clone();
-        let show = move |frame: Option<gust::Pixels>| {
-            let _ = weak.upgrade_in_event_loop(move |ui| {
-                with_ctx(|c| {
-                    let signals = match &c.st.borrow().gust {
-                        Some((now, signals)) if *now == id => signals.clone(),
-                        _ => return,
-                    };
-                    match frame {
-                        Some(px) => {
-                            let app = ui.global::<App>();
-                            app.set_veil_sharp(px.width() == ui.window().size().width);
-                            app.set_veil(Image::from_rgba8_premultiplied(px));
-                            signals.busy.store(false, Ordering::Relaxed);
-                        }
-                        None => c.drop_gust(),
-                    }
-                })
+        let look = app.get_move_look();
+        if look == 1 {
+            let wind = match wind {
+                Wind::From(at) => Wind::From(at.map(|v| v * k)),
+                side => side,
+            };
+            // Дым на фоне сдувает туда же.
+            crate::smoke::push(match wind {
+                Wind::From([x, y]) => ([x / pw, y / ph], 0.0),
+                Wind::Side(s) => ([0.5, 0.5], s),
             });
+            let show = move |frame: Option<gust::Pixels>| {
+                let _ = weak.upgrade_in_event_loop(move |_| with_ctx(|c| c.on_move(id, frame.map_or(mist::Step::Done, |px| mist::Step::Frame(px, false)))));
+            };
+            gust::spawn(move || Gust::new(pic, wind, lit, time, seed), signals, show);
+            return true;
+        }
+        let from = match wind {
+            Wind::From(at) => at.map(|v| v * k),
+            Wind::Side(s) => [if s < 0.0 { pw } else { 0.0 }, ph * 0.45],
         };
-        gust::spawn(move || Gust::new(gust::fit(pic, wind), lit, time, seed), signals, show);
+        let tint = if app.get_has_track() { app.get_tint() } else { Color::from_rgb_u8(42, 36, 14) };
+        let ink = [[tint.red(), tint.green(), tint.blue()].map(|c| c as f32), deep, lit];
+        app.set_veil_solid(true);
+        let (look, times) = if look == 2 { (Look::Clouds, [0.32, 0.55]) } else { (Look::Fog, [0.16, 0.28]) };
+        let show = move |step| {
+            let _ = weak.upgrade_in_event_loop(move |_| with_ctx(|c| c.on_move(id, step)));
+        };
+        mist::spawn(move || Mist::new(look, pic, from, ink, k, seed), times, signals, show);
         true
+    }
+
+    fn on_move(self: &Rc<Self>, id: u64, step: crate::mist::Step) {
+        use crate::mist::Step;
+        let signals = match &self.st.borrow().gust {
+            Some((now, signals)) if *now == id => signals.clone(),
+            _ => return,
+        };
+        let ui = self.ui();
+        let app = ui.global::<App>();
+        match step {
+            Step::Frame(px, solid) => {
+                app.set_veil_solid(solid);
+                app.set_veil(Image::from_rgba8_premultiplied(px));
+                signals.busy.store(false, Ordering::Relaxed);
+            }
+            Step::Ready => {
+                app.set_veil_solid(false);
+                app.set_veil_hidden(true);
+                *signals.fresh.lock().unwrap_or_else(|e| e.into_inner()) = ui.window().take_snapshot().ok();
+                app.set_veil_hidden(false);
+                // Дым нового экрана уже на месте — пусть постоит, пока туман расходится.
+                let place = if app.get_fullscreen() { 2 } else if app.get_page() == Page::Wave { 1 } else { app.get_smoke_place() };
+                crate::smoke::HOLD.store(app.get_smoke_place() == place, Ordering::Relaxed);
+            }
+            Step::Done => self.drop_gust(),
+        }
     }
 
     /// Новый экран готов: дуть.
@@ -4875,9 +4913,11 @@ impl Ctx {
             signals.stop.store(true, Ordering::Relaxed);
         }
         crate::smoke::CALM.store(false, Ordering::Relaxed);
+        crate::smoke::HOLD.store(false, Ordering::Relaxed);
         let ui = self.ui();
         let app = ui.global::<App>();
         app.set_veiled(false);
+        app.set_veil_solid(false);
         app.set_veil(Image::default());
     }
 

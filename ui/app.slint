@@ -142,7 +142,7 @@ export component AppWindow inherits Window {
     // На паузе все ступени чёрные: сплошная заливка вместо градиента на всё окно.
     // Живой фон приходит готовым кадром на всё окно, градиент — пока кадра нет или он не нужен.
     // Кадр один к одному сглаживать незачем: при дробном масштабе это впятеро дороже.
-    if new-vibe && App.smoke-place == 1: Image {
+    if new-vibe && App.smoke-place == 1 && !App.veil-solid: Image {
         width: 100%;
         height: 100%;
         source: App.smoke-frame;
@@ -437,7 +437,9 @@ export component AppWindow inherits Window {
         height: root.height;
         source: App.veil;
         image-fit: fill;
-        image-rendering: App.veil-sharp ? ImageRendering.pixelated : ImageRendering.smooth;
+        // Кадр точка в точку: сглаженное растягивание в этой отрисовке вдесятеро дороже.
+        image-rendering: pixelated;
+        visible: !App.veil-hidden;
     }
 
     HorizontalLayout {

@@ -623,13 +623,17 @@ export global App {
     in property <bool> wave-smoke;
     // Лента вайбов слева на «Моей волне». Без неё плеер встаёт посередине.
     in property <bool> wave-wheel: true;
-    // Дымные переходы (`src/gust.rs`): включены ли, идёт ли сейчас, кадр старого экрана, который
-    // сдувает. Пока он идёт, новое под ним появляется сразу, без своих проявлений.
+    // Переходы (`src/gust.rs`, `src/mist.rs`): включены ли, идёт ли сейчас, кадр поверх окна. Пока он идёт, новое под ним появляется сразу, без своих проявлений.
     in property <bool> smoke-moves;
+    // 0 туман, 1 ветер, 2 клубы; callback с −1 — без эффекта.
+    in property <int> move-look;
+    callback set-moves(int);
     in property <bool> veiled;
     in property <image> veil;
-    // Кадр точка в точку с экраном.
-    in property <bool> veil-sharp;
+    // Туману нужен снимок нового экрана: на это мгновение кадр прячется.
+    in property <bool> veil-hidden;
+    // Кадр непрозрачный: дым под ним не рисуется.
+    in property <bool> veil-solid;
     // Ручки дыма, 1 — обычные; цвет: 0 обложка, 1 белый, 2 переливается.
     in-out property <float> smoke-density: 1;
     in-out property <float> smoke-kick: 1;

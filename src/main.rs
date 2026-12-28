@@ -18,6 +18,7 @@ mod mix;
 mod extensions;
 mod flac;
 mod gust;
+mod mist;
 mod gui;
 mod history;
 mod i18n;

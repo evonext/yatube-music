@@ -497,7 +497,7 @@ export component FullscreenPlayer inherits Rectangle {
         }
     }
 
-    if App.smoke-place == 2: Image {
+    if App.smoke-place == 2 && !App.veil-solid: Image {
         width: 100%;
         height: 100%;
         source: App.smoke-frame;

@@ -564,12 +564,22 @@ export component SettingsPage inherits Rectangle {
                 on: App.smoke;
                 clicked => { App.setting("smoke"); }
             }
-            if App.motion: SettingItem {
-                title: T.t("Дымные переходы");
-                desc: T.t("Старый экран сдувает в дым, под ним новый");
-                toggle: true;
-                on: App.smoke-moves;
-                clicked => { App.setting("smoke-moves"); }
+            if App.motion: VerticalLayout {
+                spacing: 12px;
+                SettingItem {
+                    title: T.t("Переходы");
+                    desc: T.t("Как меняется экран: плеер, трек, текст и «Моя волна»");
+                    plain: true;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for name[i] in [T.t("Туман"), T.t("Ветер"), T.t("Клубы"), T.t("Без эффекта")]: TuneChip {
+                        text: name;
+                        selected: App.smoke-moves ? App.move-look == i : i == 3;
+                        clicked => { App.set-moves(i == 3 ? -1 : i); }
+                    }
+                }
             }
             if App.motion && (App.smoke || App.wave-smoke): VerticalLayout {
                 spacing: 16px;

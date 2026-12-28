@@ -1,12 +1,12 @@
 {
-  "version": 24,
-  "notes": "Windows: переходы переделаны. Старый экран сдувает порывом ветра, и он рассыпается в дым своего цвета, каждый раз по-новому.",
+  "version": 25,
+  "notes": "Windows: переходы стали лёгкими. Новый туман вместо ветра, а ветер, клубы и «без эффекта» выбираются в настройках.",
   "files": {
     "windows": {
-      "version": 24,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-24/YaTube-Music.exe",
-      "size": 30413312,
-      "sha256": "193774137e52e5da77823a6378443ea83c23275ca7fc5c42bdab10aad0ca17d5"
+      "version": 25,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-25/YaTube-Music.exe",
+      "size": 30495744,
+      "sha256": "dc26746ad907c51b4fb952594436cdae9097841a68c68541885455927c94dcb6"
     },
     "androidtv": {
       "version": 22,

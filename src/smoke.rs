@@ -87,6 +87,10 @@ static PUSH: Mutex<Option<([f32; 2], f32)>> = Mutex::new(None);
 #[allow(dead_code)]
 pub static CALM: AtomicBool = AtomicBool::new(false);
 
+/// Туман расходится: дым под ним стоит, чтобы не отнимать кадры.
+#[allow(dead_code)]
+pub static HOLD: AtomicBool = AtomicBool::new(false);
+
 /// Толкнуть дым на фоне вместе с переходом.
 #[allow(dead_code)]
 pub fn push(from: ([f32; 2], f32)) {
@@ -102,6 +106,11 @@ pub fn spawn(view: Arc<Mutex<View>>, bass: fn() -> f32, show: impl Fn(SharedPixe
         let mut last = Instant::now();
         let mut shown = None;
         while Arc::strong_count(&view) > 1 {
+            if HOLD.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(8));
+                last = Instant::now();
+                continue;
+            }
             let now = Instant::now();
             let v = *view.lock().unwrap_or_else(|e| e.into_inner());
             (smoke.tune, smoke.round) = (v.tune, v.rest == Rest::Idle);

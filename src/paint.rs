@@ -80,17 +80,26 @@ fn taps(n: usize, start: f32, len: f32, m: usize) -> Vec<(usize, [f32; 4])> {
         .collect()
 }
 
-/// Собрать кадр. `src` — эффект построчно, по `sw` клеток: цвет с умноженной
-/// прозрачностью и сама прозрачность, 0…255. `place` — где он в кадре: x, y, ширина и высота.
-pub fn compose(src: &[[f32; 4]], sw: usize, place: [f32; 4], scene: &Scene) -> SharedPixelBuffer<Rgba8Pixel> {
-    const N: usize = 64;
-    // Дрожание последнего бита вместо ступеней яркости: плитка N×N, по четыре числа на точку.
-    static GRAIN: OnceLock<Vec<f32>> = OnceLock::new();
-    let grain = GRAIN.get_or_init(|| {
+/// Сторона плитки [`grain`].
+pub const GRAIN: usize = 64;
+
+/// Дрожание последнего бита вместо ступеней яркости: плитка [`GRAIN`]×[`GRAIN`], по четыре числа
+/// на точку.
+pub fn grain() -> &'static [f32] {
+    static TILE: OnceLock<Vec<f32>> = OnceLock::new();
+    TILE.get_or_init(|| {
+        const N: usize = GRAIN;
         let f = |v: f64| v - v.floor();
         let at = |i: usize| f(52.982_918_9 * f(0.067_110_56 * (i % N) as f64 + 0.005_837_15 * (i / N) as f64)) as f32 - 0.5;
         (0..N * N * 4).map(|i| at(i / 4)).collect()
-    });
+    })
+}
+
+/// Собрать кадр. `src` — эффект построчно, по `sw` клеток: цвет с умноженной
+/// прозрачностью и сама прозрачность, 0…255. `place` — где он в кадре: x, y, ширина и высота.
+pub fn compose(src: &[[f32; 4]], sw: usize, place: [f32; 4], scene: &Scene) -> SharedPixelBuffer<Rgba8Pixel> {
+    const N: usize = GRAIN;
+    let grain = grain();
     let [w, h] = scene.size.map(|n| n.max(1));
     let [px, py, pw, ph] = place;
     let (cols, lines) = (taps(w, px, pw, sw), taps(h, py, ph, src.len() / sw));

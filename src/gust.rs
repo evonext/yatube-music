@@ -6,7 +6,7 @@ use crate::paint;
 use crate::smoke::noise;
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Откуда дует, в точках экрана.
@@ -74,12 +74,15 @@ fn fbm(mut x: f32, mut y: f32, layers: usize) -> f32 {
     sum / all
 }
 
+fn strong() -> bool {
+    std::thread::available_parallelism().is_ok_and(|n| n.get() > 4)
+}
+
 impl Gust {
     /// `lit` — цвет дыма 0…255, `time` — за сколько секунд порыв проходит экран.
-    pub fn new((pic, wind): (Pixels, Wind), lit: [f32; 3], time: f32, seed: u32) -> Gust {
+    pub fn new(pic: Pixels, wind: Wind, lit: [f32; 3], time: f32, seed: u32) -> Gust {
         let (pw, ph) = (pic.width() as f32, pic.height() as f32);
-        let strong = std::thread::available_parallelism().map_or(false, |n| n.get() > 4);
-        let cell = (pw / FINE[strong as usize]).max(1.5);
+        let cell = (pw / FINE[strong() as usize]).max(1.5);
         let (w, h) = (((pw / cell).ceil() as usize).max(16), ((ph / cell).ceil() as usize).max(16));
         let (vw, vh) = (w / K + 2, h / K + 2);
         let seed = [(seed % 7919) as f32 * 0.37, (seed / 7919 % 7919) as f32 * 0.41];
@@ -326,26 +329,36 @@ impl Gust {
         std::mem::swap(&mut self.now, &mut self.next);
     }
 
-    /// Кадр в точках экрана, с умноженной прозрачностью. `half` — вдвое мельче и вчетверо
-    /// быстрее: на лету разницы не видно, а рывки видно.
-    pub fn draw(&self, half: bool) -> Pixels {
+    /// Кадр в точках экрана, с умноженной прозрачностью. `half` — унесённое ветром считается
+    /// квадратиками 2×2, вчетверо быстрее: на лету разницы не видно, а рывки видно. Размер кадра
+    /// тот же: растягивать его самому окну вдесятеро дороже.
+    pub fn draw(&self, out: &mut Pixels, half: bool) {
         let Gust { cell, w, h, .. } = *self;
         let z = if half { 2 } else { 1 };
-        let (sw, sh) = (self.pic.width() as usize, self.pic.height() as usize);
-        let (pw, ph) = (sw / z, sh / z);
-        // Середина точки кадра на снимке.
-        let on = move |x: usize| ((x * z) as f32 + 0.5 * z as f32) - 0.5;
+        let (pw, sh) = (self.pic.width() as usize, self.pic.height() as usize);
+        let sw = pw;
+        let on = move |x: usize| ((x / z * z) as f32 + 0.5 * z as f32) - 0.5;
         let (src, now) = (self.pic.as_slice(), &self.now);
-        let mut out = Pixels::new(pw as u32, ph as u32);
         let cols: Vec<(usize, f32)> = (0..pw)
             .map(|x| {
                 let c = ((on(x) + 0.5) / cell - 0.5).clamp(0.0, w as f32 - 1.001);
                 (c as usize, c - c as usize as f32)
             })
             .collect();
+        // Точки, лежащие между одними и теми же клетками: клетка, начало и конец.
+        let mut spans: Vec<(usize, usize, usize)> = Vec::with_capacity(w);
+        for (x, &(ix, _)) in cols.iter().enumerate() {
+            match spans.last_mut() {
+                Some(s) if s.0 == ix => s.2 = x + 1,
+                _ => spans.push((ix, x, x + 1)),
+            }
+        }
         paint::bands(out.make_mut_slice(), pw, |first, band| {
             let mut line = vec![[0.0f32; 8]; w];
-            for (y, row) in (first..).zip(band.chunks_mut(pw)) {
+            for (n, y) in (first..first + band.len() / pw).enumerate() {
+                let (above, row) = band[..(n + 1) * pw].split_at_mut(n * pw);
+                // Вторая строка квадратиков — та же, кроме нетронутых мест.
+                let twin = (half && y % 2 == 1 && n > 0).then(|| &above[(n - 1) * pw..]);
                 let c = ((on(y) + 0.5) / cell - 0.5).clamp(0.0, h as f32 - 1.001);
                 let (iy, ty) = (c as usize, c - c as usize as f32);
                 // Строка сетки на этой высоте; восьмым числом — свет на склонах клубов.
@@ -359,74 +372,85 @@ impl Gust {
                     let side = a[(x + 2).min(w - 1)][6] - a[x.saturating_sub(2)][6];
                     let d = a[x][6];
                     o[7] = (1.0 + 0.2 * (down[x][6] - up[x][6] - 0.6 * side) / (0.4 + d)).clamp(0.82, 1.2);
-                    still &= o[2] < 0.002 && o[6] < 0.002;
+                    still &= o[2] < 0.002 && o[6] < 0.002 && o[0].abs() + o[1].abs() < 0.01;
                 }
-                if still && !half {
+                if still {
                     row.copy_from_slice(&src[y * pw..(y + 1) * pw]);
                     continue;
                 }
-                for (x, (o, &(ix, tx))) in row.iter_mut().zip(&cols).enumerate() {
+                let snap = &src[y * pw..(y + 1) * pw];
+                for &(ix, x0, x1) in &spans {
                     let (a, b) = (&line[ix], &line[ix + 1]);
+                    let part = &mut row[x0..x1];
                     // Куда ветер не дошёл — снимок как есть, где всё улетело — пусто.
                     if a[2] + b[2] + a[6] + b[6] < 0.002 && a[0].abs() + a[1].abs() + b[0].abs() + b[1].abs() < 0.02 {
-                        *o = src[y * z * sw + x * z];
+                        part.copy_from_slice(&snap[x0..x1]);
                         continue;
                     }
                     if a[2].min(b[2]) > 0.9 && a[6].max(b[6]) < 0.004 {
+                        part.fill(Rgba8Pixel::default());
                         continue;
                     }
-                    let c: [f32; 8] = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * tx);
-                    // Старый экран там, куда его утащило.
-                    let left = 1.0 - smooth(0.0, 0.9, c[2]);
-                    let mut rgb = [0.0; 3];
-                    let mut cover = 0.0;
-                    if left > 0.003 {
-                        let (sx, sy) = (on(x) - c[0] * cell, on(y) - c[1] * cell);
-                        if sx >= 0.0 && sy >= 0.0 && sx < sw as f32 - 1.0 && sy < sh as f32 - 1.0 {
-                            let (ix, iy) = (sx as usize, sy as usize);
-                            let (tx, ty) = (sx - ix as f32, sy - iy as f32);
-                            let i = iy * sw + ix;
-                            let (a, b, c, d) = (src[i], src[i + 1], src[i + sw], src[i + sw + 1]);
-                            let mix = |a: u8, b: u8, c: u8, d: u8| {
-                                let (p, q) = (a as f32 + (b as f32 - a as f32) * tx, c as f32 + (d as f32 - c as f32) * tx);
-                                p + (q - p) * ty
-                            };
-                            rgb = [mix(a.r, b.r, c.r, d.r) * left, mix(a.g, b.g, c.g, d.g) * left, mix(a.b, b.b, c.b, d.b) * left];
-                            cover = left;
-                        }
+                    if let Some(twin) = twin {
+                        part.copy_from_slice(&twin[x0..x1]);
+                        continue;
                     }
-                    let thick = c[6].max(1e-4);
-                    let a = 1.0 - 1.0 / (1.0 + 1.9 * thick + 1.2 * thick * thick);
-                    let k = a / thick * 255.0 * c[7];
-                    let keep = 1.0 - a;
-                    let f = |i: usize| (rgb[i] * keep + (c[3 + i] * k).min(255.0 * a)) as u8;
-                    *o = Rgba8Pixel { r: f(0), g: f(1), b: f(2), a: ((cover * keep + a) * 255.0) as u8 };
+                    let step = if half { 2 } else { 1 };
+                    for n in (0..part.len()).step_by(step) {
+                        let x = x0 + n;
+                        let tx = cols[x].1;
+                        let c: [f32; 8] = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * tx);
+                        // Старый экран там, куда его утащило.
+                        let left = 1.0 - smooth(0.0, 0.9, c[2]);
+                        let mut rgb = [0.0; 3];
+                        let mut cover = 0.0;
+                        if left > 0.003 {
+                            let (sx, sy) = (on(x) - c[0] * cell, on(y) - c[1] * cell);
+                            if sx >= 0.0 && sy >= 0.0 && sx < sw as f32 - 1.0 && sy < sh as f32 - 1.0 {
+                                let (ix, iy) = (sx as usize, sy as usize);
+                                let (tx, ty) = (sx - ix as f32, sy - iy as f32);
+                                let i = iy * sw + ix;
+                                let (a, b, c, d) = (src[i], src[i + 1], src[i + sw], src[i + sw + 1]);
+                                let mix = |a: u8, b: u8, c: u8, d: u8| {
+                                    let (p, q) = (a as f32 + (b as f32 - a as f32) * tx, c as f32 + (d as f32 - c as f32) * tx);
+                                    p + (q - p) * ty
+                                };
+                                rgb = [mix(a.r, b.r, c.r, d.r) * left, mix(a.g, b.g, c.g, d.g) * left, mix(a.b, b.b, c.b, d.b) * left];
+                                cover = left;
+                            }
+                        }
+                        let thick = c[6].max(1e-4);
+                        let a = 1.0 - 1.0 / (1.0 + 1.9 * thick + 1.2 * thick * thick);
+                        let k = a / thick * 255.0 * c[7];
+                        let keep = 1.0 - a;
+                        let f = |i: usize| (rgb[i] * keep + (c[3 + i] * k).min(255.0 * a)) as u8;
+                        let p = Rgba8Pixel { r: f(0), g: f(1), b: f(2), a: ((cover * keep + a) * 255.0) as u8 };
+                        let end = (n + step).min(part.len());
+                        part[n..end].fill(p);
+                    }
                 }
             }
         });
-        out
     }
 }
 
-/// На огромных экранах снимок вдвое меньше: четыре миллиона точек за кадр уже не успеть.
-pub fn fit(pic: Pixels, wind: Wind) -> (Pixels, Wind) {
-    let (w, h) = (pic.width() as usize, pic.height() as usize);
-    if w * h < 5_000_000 {
-        return (pic, wind);
+/// Кадры по кругу: новый кусок памяти на каждый (на 2K это 15 МБ) стоит дороже самого рисунка.
+pub struct Pool {
+    frames: [Pixels; 3],
+    next: usize,
+}
+
+impl Pool {
+    pub fn new(w: u32, h: u32) -> Pool {
+        Pool { frames: std::array::from_fn(|_| Pixels::new(w, h)), next: 0 }
     }
-    let mut half = Pixels::new((w / 2) as u32, (h / 2) as u32);
-    let src = pic.as_slice();
-    paint::rows(half.make_mut_slice(), w / 2, |y, row| {
-        for (x, o) in row.iter_mut().enumerate() {
-            let i = 2 * y * w + 2 * x;
-            let f = |c: fn(&Rgba8Pixel) -> u8| ([i, i + 1, i + w, i + w + 1].iter().map(|&i| c(&src[i]) as u32).sum::<u32>() / 4) as u8;
-            *o = Rgba8Pixel { r: f(|p| p.r), g: f(|p| p.g), b: f(|p| p.b), a: 255 };
-        }
-    });
-    (half, match wind {
-        Wind::From(at) => Wind::From(at.map(|v| v / 2.0)),
-        side => side,
-    })
+
+    pub fn take(&mut self, draw: impl FnOnce(&mut Pixels)) -> Pixels {
+        self.next = (self.next + 1) % 3;
+        let f = &mut self.frames[self.next];
+        draw(f);
+        f.clone()
+    }
 }
 
 /// Окно и поток договариваются через эти флажки.
@@ -434,8 +458,11 @@ pub fn fit(pic: Pixels, wind: Wind) -> (Pixels, Wind) {
 pub struct Signals {
     /// Новый экран готов: дуть.
     pub go: AtomicBool,
+    /// Окно ещё не показало прошлый кадр.
     pub busy: AtomicBool,
     pub stop: AtomicBool,
+    /// Снимок нового экрана для тумана.
+    pub fresh: Mutex<Option<Pixels>>,
 }
 
 /// Кадры порыва в своём потоке; `None` — всё улетело.
@@ -449,7 +476,10 @@ pub fn spawn(make: impl FnOnce() -> Gust + Send + 'static, signals: Arc<Signals>
             std::thread::sleep(Duration::from_millis(3));
         }
         let mut last = Instant::now();
-        let (mut dt, mut pace, mut half) = (0.016, 0.016f32, false);
+        let mut pool = Pool::new(gust.pic.width(), gust.pic.height());
+        let (mut dt, mut pace) = (0.016, 0.016f32);
+        // На 2K и выше точка мельче, и квадратиков не видно вовсе. Слабому процессору — сразу так.
+        let mut half = !strong() || gust.pic.width() * gust.pic.height() > 1_700_000;
         loop {
             if signals.stop.load(Relaxed) {
                 return;
@@ -459,13 +489,13 @@ pub fn spawn(make: impl FnOnce() -> Gust + Send + 'static, signals: Arc<Signals>
                 return;
             }
             if !signals.busy.swap(true, Relaxed) {
-                show(Some(gust.draw(half)));
+                show(Some(pool.take(|px| gust.draw(px, half))));
             }
             std::thread::sleep(Duration::from_millis(15).saturating_sub(last.elapsed()).max(Duration::from_millis(1)));
             let spent = last.elapsed().as_secs_f32();
             // Не успевает — рисует мельче и уже не дёргается туда-сюда.
             pace += (spent - pace) * 0.5;
-            half |= pace > 0.024;
+            half |= pace > 0.022;
             dt = spent.min(0.036);
             last = Instant::now();
         }
@@ -485,19 +515,29 @@ mod tests {
         p
     }
 
+    fn draw(g: &Gust, half: bool) -> Pixels {
+        // Кадр переиспользуется: в нём лежит мусор от прошлого.
+        let mut out = Pixels::new(640, 360);
+        out.make_mut_slice().fill(Rgba8Pixel { r: 9, g: 9, b: 9, a: 9 });
+        g.draw(&mut out, half);
+        out
+    }
+
     #[test]
     fn starts_as_the_old_screen_and_leaves_nothing() {
         for (wind, seed) in [(Wind::From([600.0, 20.0]), 1), (Wind::Side(-1.0), 2), (Wind::Side(1.0), 3), (Wind::From([320.0, 180.0]), 4)] {
-            let mut g = Gust::new((picture(), wind), [200.0; 3], 0.3, seed);
-            assert!(g.draw(false).as_slice() == picture().as_slice(), "до ветра снимок должен стоять точка в точку");
+            let mut g = Gust::new(picture(), wind, [200.0; 3], 0.3, seed);
+            for half in [false, true] {
+                assert!(draw(&g, half).as_slice() == picture().as_slice(), "до ветра снимок должен стоять точка в точку");
+            }
             let mut steps = 1;
             while g.step(1.0 / 60.0) {
                 steps += 1;
-                let f = g.draw(steps % 2 == 0);
+                let f = draw(&g, steps % 2 == 0);
                 // Цвет с умноженной прозрачностью не ярче самой прозрачности: иначе засветы.
                 assert!(f.as_slice().iter().all(|p| p.r.max(p.g).max(p.b) as u16 <= p.a as u16 + 1), "{wind:?}, шаг {steps}");
             }
-            let left = g.draw(false).as_slice().iter().map(|p| p.a).max().unwrap();
+            let left = draw(&g, false).as_slice().iter().map(|p| p.a).max().unwrap();
             assert!(left < 24, "{wind:?}: осталось {left}");
             assert!((20..=75).contains(&steps), "{wind:?}: {steps} кадров");
         }
@@ -506,19 +546,12 @@ mod tests {
     #[test]
     fn every_gust_is_different() {
         let frame = |seed| {
-            let mut g = Gust::new((picture(), Wind::Side(-1.0)), [200.0; 3], 0.3, seed);
+            let mut g = Gust::new(picture(), Wind::Side(-1.0), [200.0; 3], 0.3, seed);
             (0..12).for_each(|_| { g.step(1.0 / 60.0); });
-            g.draw(false)
+            draw(&g, false)
         };
         let (a, b) = (frame(10), frame(987_654));
         let differ = a.as_slice().iter().zip(b.as_slice()).filter(|(a, b)| a.a.abs_diff(b.a) > 20 || a.r.abs_diff(b.r) > 20).count();
         assert!(differ > 640 * 360 / 10, "{differ}");
-    }
-
-    #[test]
-    fn a_huge_screen_is_halved() {
-        let (p, w) = fit(Pixels::new(3840, 2160), Wind::From([100.0, 50.0]));
-        assert_eq!((p.width(), p.height()), (1920, 1080));
-        assert!(matches!(w, Wind::From([x, y]) if x == 50.0 && y == 25.0));
     }
 }
