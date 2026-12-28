@@ -43,8 +43,27 @@ shutil.copytree(OUT, 'target/web/firefox')
 # Своих серверов нет, но вход и поиск уходят в Яндекс: Mozilla просит сказать об этом при установке.
 gecko = {'id': 'yatube-music@evonext.github.io', 'update_url': 'https://raw.githubusercontent.com/evonext/yatube-music/main/firefox-updates.json', 'strict_min_version': '140.0', 'data_collection_permissions': {'required': ['authenticationInfo', 'searchTerms']}}
 open('target/web/firefox/manifest.json', 'w', encoding='utf-8').write(json.dumps({**m, 'version': f"{V}.{os.environ.get('FIX', '0')}", 'background': {'scripts': ['background.js']}, 'browser_specific_settings': {'gecko': gecko}}, ensure_ascii=False, indent=2))
+# STORE=1 — сборка для каталога Mozilla: обновляет и подписывает её он сам, а подмены на чужие копии треков в ней нет.
+if os.environ.get('STORE'):
+    FX = 'target/web/firefox/'
+    def edit(name, cuts):
+        s = read(FX + name)
+        for a, b in cuts:
+            assert len(re.findall(a, s, re.S)) == 1, (name, a)
+            s = re.sub(a, lambda _: b, s, flags=re.S)
+        open(FX + name, 'w', encoding='utf-8').write(s)
+    for n in ('db', 'update'): os.remove(FX + f'js/{n}.js')
+    open(FX + 'js/originals.js', 'w', encoding='utf-8').write("'use strict';\n// Дополнительных источников звука в этой сборке нет: всё играет из Яндекс Музыки.\nconst Originals = { recognize() {}, update() {}, has: () => false, of: () => [] };\n")
+    edit('js/boot.js', [("'db', ", ''), ("'update', ", '')])
+    edit('js/web.js', [(r'// -+ обновления -+\n.*?(?=// -+ вход -+)', '')])
+    edit('js/app.js', [(r"    const fresh = row\(.*?put\(fresh\);\n", ''), (r'setTimeout\(\(\) => \{ Update\.check\(\);[^\n]*\n', '')])
+    x = json.loads(read(FX + 'manifest.json'))
+    del x['browser_specific_settings']['gecko']['update_url']
+    x['description'] = 'Неофициальный плеер Яндекс Музыки: Моя волна, лайки, плейлисты, FLAC, тексты песен, плавные переходы между треками и дым в такт.'
+    x['host_permissions'] = ['https://*.yandex.net/*', 'https://*.yandex.ru/*', 'https://lrclib.net/*']
+    open(FX + 'manifest.json', 'w', encoding='utf-8').write(json.dumps(x, ensure_ascii=False, indent=2))
 PY
-for f in target/web/chrome/js/*.js target/web/chrome/background.js; do node --check "$f"; done
+for f in target/web/firefox/js/*.js target/web/chrome/js/*.js target/web/chrome/background.js; do node --check "$f"; done
 (cd target/web/chrome && zip -q -r -9 -X ../chrome.zip .)
 (cd target/web/firefox && zip -q -r -9 -X ../firefox.xpi .)
 ls -l target/web/*.zip target/web/*.xpi
