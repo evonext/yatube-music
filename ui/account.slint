@@ -566,7 +566,7 @@ export component SettingsPage inherits Rectangle {
             }
             if App.motion: SettingItem {
                 title: T.t("Дымные переходы");
-                desc: T.t("Плеер, обложка и текст появляются из дыма");
+                desc: T.t("Старый экран сдувает в дым, под ним новый");
                 toggle: true;
                 on: App.smoke-moves;
                 clicked => { App.setting("smoke-moves"); }

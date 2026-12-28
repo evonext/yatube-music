@@ -17,6 +17,7 @@ mod mix;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod extensions;
 mod flac;
+mod gust;
 mod gui;
 mod history;
 mod i18n;
@@ -43,7 +44,6 @@ mod uncensor;
 mod update;
 #[cfg(windows)]
 mod tray;
-mod veil;
 mod vibe;
 mod yandex_id;
 mod ynison;

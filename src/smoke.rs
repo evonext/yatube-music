@@ -3,6 +3,7 @@
 
 use crate::paint::{self, Scene};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -79,6 +80,19 @@ pub fn cover([w, h]: [f32; 2], [x, y, half]: [f32; 3]) -> [f32; 3] {
     [(x - w / 2.0) / scale + W as f32 / 2.0, (y - h / 2.0) / scale + H as f32 / 2.0, half / scale]
 }
 
+/// Порыв, который ждёт дым: откуда (доли окна) и вбок ли, −1 или 1.
+static PUSH: Mutex<Option<([f32; 2], f32)>> = Mutex::new(None);
+
+/// Идёт переход: ему нужнее процессор, дым на фоне считается вдвое реже.
+#[allow(dead_code)]
+pub static CALM: AtomicBool = AtomicBool::new(false);
+
+/// Толкнуть дым на фоне вместе с переходом.
+#[allow(dead_code)]
+pub fn push(from: ([f32; 2], f32)) {
+    *PUSH.lock().unwrap_or_else(|e| e.into_inner()) = Some(from);
+}
+
 /// Считает дым в своём потоке, пока `view` держит кто-то ещё. На слабом процессоре кадров
 /// становится меньше: поток отдыхает не меньше, чем считает.
 pub fn spawn(view: Arc<Mutex<View>>, bass: fn() -> f32, show: impl Fn(SharedPixelBuffer<Rgba8Pixel>, i32) + Send + 'static) {
@@ -100,13 +114,19 @@ pub fn spawn(view: Arc<Mutex<View>>, bass: fn() -> f32, show: impl Fn(SharedPixe
             // Без дыма кадр нужен, только если поменялся сам фон.
             if level.is_some() || smoke.alive() || shown != Some(v.scene) {
                 shown = Some(v.scene);
+                if let Some((at, side)) = PUSH.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let [w, h] = v.scene.size.map(|n| n as f32);
+                    let [x, y, _] = cover([w, h], [at[0] * w, at[1] * h, 1.0]);
+                    smoke.gust([x / K as f32, y / K as f32], side);
+                }
                 smoke.step((now - last).as_secs_f32(), level, v.cover);
                 smoke.draw(&mut px, v.color, v.cover);
                 show(paint::compose(&px, FW, place(v.scene.size), &v.scene), v.place);
             }
             last = now;
             let spent = now.elapsed();
-            std::thread::sleep(Duration::from_millis(33).saturating_sub(spent).max(spent));
+            let rest = if CALM.load(Ordering::Relaxed) { 66 } else { 33 };
+            std::thread::sleep(Duration::from_millis(rest).saturating_sub(spent).max(spent));
         }
     });
 }
@@ -182,6 +202,20 @@ impl Smoke {
             push: 0.0,
             thickest: 0.0,
             amount: 0.0,
+        }
+    }
+
+    /// Порыв ветра от точки во все стороны или вбок.
+    fn gust(&mut self, [x, y]: [f32; 2], side: f32) {
+        for j in 1..VH - 1 {
+            for i in 1..VW - 1 {
+                let (dx, dy) = (i as f32 - x, j as f32 - y);
+                let r = dx.hypot(dy) + 4.0;
+                let (nx, ny) = if side != 0.0 { (side, 0.0) } else { (dx / r, dy / r) };
+                let k = 130.0 * (0.5 + noise(i as f32 * 0.11 + self.time, j as f32 * 0.11));
+                self.u[j * VW + i] += nx * k;
+                self.v[j * VW + i] += ny * k;
+            }
         }
     }
 

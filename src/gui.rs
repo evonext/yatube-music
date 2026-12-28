@@ -14,6 +14,7 @@ use crate::save::{file_name_max, save_track, saved_already};
 use crate::api::{album_kind_word, Album, Api, Card, Collection, Named, Pin, Playlist, Track};
 use crate::assets::Sprite;
 use crate::config::{log, Config};
+use crate::gust::Wind;
 use crate::images::Images;
 use crate::net::{tracks_word, Data, ListData, Net};
 use crate::output::TAP;
@@ -45,25 +46,6 @@ impl ListDownload {
     fn key(uid: &str, key: &str) -> String {
         if key == "likes" { format!("playlist:{uid}:3") } else { key.to_string() }
     }
-}
-
-/// Дымовая завеса, которая идёт сейчас, и что под ней поменять.
-struct Curtain {
-    id: u64,
-    area: Option<[f32; 4]>,
-    signals: Arc<crate::veil::Signals>,
-    swaps: Vec<Box<dyn FnOnce(&Rc<Ctx>)>>,
-}
-
-/// Что закрывает завеса, в точках интерфейса.
-#[derive(Clone, Copy)]
-enum Haze {
-    /// Всё окно, дым идёт из точки. `quick` — для частых переходов.
-    Window { from: [f32; 2], quick: bool },
-    /// Обложка полноэкранного плеера.
-    Cover,
-    /// Правая половина полноэкранного плеера: очередь или текст.
-    Panel,
 }
 
 struct State {
@@ -148,9 +130,10 @@ struct State {
     vibe: VibeAnim,
     /// Дым полноэкранного плеера: поток считает его, пока это значение есть.
     smoke: Option<Arc<Mutex<crate::smoke::View>>>,
-    veil: Option<Curtain>,
-    /// Чья обложка сейчас в полноэкранном плеере.
-    big_url: Option<String>,
+    /// Порыв, который сдувает старый экран.
+    gust: Option<(u64, Arc<crate::gust::Signals>)>,
+    /// Куда подует при смене трека: назад — слева направо.
+    back: bool,
     /// Анимация пятна: таймер есть, только пока волна играет на экране.
     trailer: Option<Trailer>,
     /// Настройки «Моей волны» с сервера, выбранный вариант в каждой группе и картинки вариантов.
@@ -410,6 +393,15 @@ impl Ctx {
             self.st.borrow_mut().started = true;
         }
         let started = self.st.borrow().started;
+        // В полноэкранном плеере прошлый трек сдувает целиком: снимок — до первой перемены.
+        let flips = started && app.get_fullscreen() && self.st.borrow().track_id.is_some() && s.track.as_ref().is_some_and(|t| self.st.borrow().track_id.as_deref() != Some(t.id.as_str()));
+        if flips {
+            let back = std::mem::take(&mut self.st.borrow_mut().back);
+            if self.freeze(Wind::Side(if back { 1.0 } else { -1.0 }), 0.3) {
+                // Обложка может и не прийти.
+                Timer::single_shot(Duration::from_millis(400), || with_ctx(|c| c.release()));
+            }
+        }
         app.set_has_track(started && s.track.is_some());
         app.set_playing(s.playing);
         app.set_likes_revision(s.likes_revision);
@@ -598,7 +590,7 @@ impl Ctx {
                     }
                     c.update_playlist_cards();
                     if let Some(on) = less_ai {
-                        crate::api::LESS_AI.store(on, std::sync::atomic::Ordering::Relaxed);
+                        crate::api::LESS_AI.store(on, Ordering::Relaxed);
                         app.set_less_ai(on);
                     }
                 })
@@ -650,8 +642,6 @@ impl Ctx {
         self.check_pins();
         // Поле ввода старой страницы исчезает вместе с ней и о потере фокуса не сообщает.
         app.set_text_focused(false);
-        // Недоделанный переход завершается первым, иначе он перебил бы этот.
-        self.finish_swaps();
         let from = app.get_page();
         if remember {
             let cur = self.here();
@@ -2246,8 +2236,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
             queue_ids: Vec::new(),
             vibe_key: None,
             smoke: None,
-            veil: None,
-            big_url: None,
+            gust: None,
+            back: false,
             vibe: VibeAnim::default(),
             trailer: None,
             wave_tune: Vec::new(),
@@ -2273,9 +2263,15 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         }
     });
     let p = player.clone();
-    app.on_next(move || p.send(Cmd::Next));
+    app.on_next(move || {
+        with_ctx(|c| c.st.borrow_mut().back = false);
+        p.send(Cmd::Next)
+    });
     let p = player.clone();
-    app.on_prev(move || p.send(Cmd::Prev));
+    app.on_prev(move || {
+        with_ctx(|c| c.st.borrow_mut().back = true);
+        p.send(Cmd::Prev)
+    });
     app.on_save_smoke(|| with_ctx(|c| {
         let ui = c.ui();
         let app = ui.global::<App>();
@@ -2354,12 +2350,12 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         with_ctx(|c| {
             let ui = c.ui();
             let app = ui.global::<App>();
-            // Дым только на пороге «Моей волны»: по остальным страницам щёлкают постоянно.
+            // Порыв только на пороге «Моей волны»: по остальным страницам щёлкают постоянно.
             if (app.get_page() == Page::Wave) == (page == Page::Wave) || app.get_fullscreen() {
                 return c.navigate(page, None, true);
             }
-            let size = ui.window().size().to_logical(ui.window().scale_factor());
-            c.through_smoke(Haze::Window { from: [40.0, size.height * 0.3], quick: true }, move |c| c.navigate(page, None, true));
+            // От меню слева.
+            c.whoosh(Wind::Side(1.0), 0.26, move |c| c.navigate(page, None, true));
         })
     });
     app.on_open_pin(|i| with_ctx(|c| c.open_pin(i as usize)));
@@ -3738,7 +3734,7 @@ impl Ctx {
             "less-ai" => {
                 let on = !app.get_less_ai();
                 app.set_less_ai(on);
-                crate::api::LESS_AI.store(on, std::sync::atomic::Ordering::Relaxed);
+                crate::api::LESS_AI.store(on, Ordering::Relaxed);
                 let Some(net) = self.st.borrow().net.clone() else { return };
                 std::thread::spawn(move || {
                     if let Err(e) = net.api.set_account_setting("aiContentReductionEnabled", if on { "true" } else { "false" }) {
@@ -3840,7 +3836,7 @@ impl Ctx {
                     return turn(self);
                 }
                 let size = ui.window().size().to_logical(ui.window().scale_factor());
-                self.through_smoke(Haze::Window { from: [size.width * 0.3, size.height * 0.5], quick: true }, turn);
+                self.whoosh(Wind::From([size.width - 110.0, size.height - 25.0]), 0.28, turn);
             }
             "smoke" => {
                 let on = !app.get_smoke();
@@ -4752,7 +4748,6 @@ impl Ctx {
         if app.get_fullscreen() {
             return self.turn_fullscreen(mode);
         }
-        // Обложка успевает загрузиться, пока сходится дым.
         self.load_cover_big();
         let from = if app.get_page() == Page::Wave {
             // Стрелка в плашке трека: она на 96 ниже середины обложки и на 139 правее.
@@ -4762,7 +4757,7 @@ impl Ctx {
             let size = ui.window().size().to_logical(ui.window().scale_factor());
             [size.width / 2.0, size.height - 52.0]
         };
-        self.through_smoke(Haze::Window { from, quick: false }, move |c| {
+        self.whoosh(Wind::From(from), 0.3, move |c| {
             let ui = c.ui();
             let app = ui.global::<App>();
             app.set_fs_mode(mode);
@@ -4774,10 +4769,9 @@ impl Ctx {
     }
 
     fn close_fullscreen(self: &Rc<Self>) {
-        let ui = self.ui();
-        let app = ui.global::<App>();
-        let from = [app.get_cover_x() + 200.0, app.get_cover_y() + 200.0];
-        self.through_smoke(Haze::Window { from, quick: false }, |c| {
+        // От кнопки, которая закрывает.
+        let w = self.ui().window().size().width as f32 / self.ui().window().scale_factor();
+        self.whoosh(Wind::From([w - 69.0, 69.0]), 0.3, |c| {
             c.ui().global::<App>().set_fullscreen(false);
             c.sync_smoke();
         });
@@ -4787,17 +4781,26 @@ impl Ctx {
         if self.ui().global::<App>().get_fs_mode() == mode {
             return;
         }
-        self.through_smoke(Haze::Panel, move |c| {
+        // Текст и очередь прилетают справа, туда же и уносит.
+        self.whoosh(Wind::Side(if mode == 0 { 1.0 } else { -1.0 }), 0.28, move |c| {
             c.ui().global::<App>().set_fs_mode(mode);
             c.sync_lyrics();
         });
     }
 
-    /// Поменять экран под дымом. Без дымных переходов, в «Лёгком» режиме и пока окна не видно —
-    /// сразу. Пока идёт другой переход, новое встаёт под его дым.
-    fn through_smoke(self: &Rc<Self>, haze: Haze, swap: impl FnOnce(&Rc<Self>) + 'static) {
-        use crate::veil::{self, Spot, Veil};
-        use std::sync::atomic::Ordering::Relaxed;
+    /// Поменять экран порывом ветра: старый сдувает, он рассыпается в дым, под ним сразу новый.
+    /// Без дымных переходов, в «Лёгком» режиме и пока окна не видно — просто поменять.
+    fn whoosh(self: &Rc<Self>, wind: Wind, time: f32, swap: impl FnOnce(&Rc<Self>)) {
+        let ready = self.freeze(wind, time);
+        swap(self);
+        if ready {
+            self.release();
+        }
+    }
+
+    /// Оставить на экране снимок того, что сейчас, пока под ним всё меняется. Дальше — `release`.
+    fn freeze(self: &Rc<Self>, wind: Wind, time: f32) -> bool {
+        use crate::gust::{self, Gust};
         let ui = self.ui();
         let app = ui.global::<App>();
         let w = ui.window();
@@ -4806,99 +4809,72 @@ impl Ctx {
         #[cfg(not(windows))]
         let shown = w.is_visible();
         if !app.get_smoke_moves() || self.lite.get() || !shown || app.get_logged_out() || app.get_mini() {
-            self.finish_swaps();
-            return swap(self);
+            return false;
         }
+        // Прошлый порыв, если он ещё идёт, попадает на снимок и уносится вместе со всем.
+        let Ok(pic) = w.take_snapshot() else { return false };
+        if pic.width() < 64 || pic.height() < 64 {
+            return false;
+        }
+        self.drop_gust();
         let k = w.scale_factor();
-        let (width, height) = (w.size().width as f32, w.size().height as f32);
-        let (cx, cy) = ((app.get_cover_x() * k).round(), (app.get_cover_y() * k).round());
-        let half = (width / 2.0 - 44.0 * k).round();
-        let (area, solid, soft, from, times) = match haze {
-            Haze::Window { from, quick } => {
-                let all = [0.0, 0.0, width, height];
-                (all, all, 1.0, from.map(|v| v * k), if quick { [0.24, 0.42] } else { [0.34, 0.65] })
-            }
-            Haze::Cover => {
-                let (side, soft) = ((400.0 * k).round(), (150.0 * k).round());
-                ([cx - soft, cy - soft, side + 2.0 * soft, side + 2.0 * soft], [cx, cy, side, side], soft, [cx + side / 2.0, cy + side / 2.0], [0.3, 0.6])
-            }
-            Haze::Panel => {
-                let soft = (170.0 * k).round().min(half);
-                ([half - soft, 0.0, width - half + soft, height], [half, 0.0, width - half, height], soft, [width * 0.75, height * 0.45], [0.26, 0.6])
-            }
-        };
-        let part = (!matches!(haze, Haze::Window { .. })).then_some(area);
-        let old = self.st.borrow().veil.as_ref().map(|v| v.area);
-        match old {
-            Some(old) if old == part => {
-                let mut st = self.st.borrow_mut();
-                let v = st.veil.as_mut().expect("только что была");
-                v.swaps.push(Box::new(swap));
-                v.signals.swapped.store(false, Relaxed);
-                return;
-            }
-            // Дым уже идёт в другом месте или по всему окну: мелочь меняется без своего.
-            Some(_) if part.is_some() => return swap(self),
-            Some(_) => self.drop_veil(),
-            None => {}
-        }
         let accent = if app.get_has_track() { app.get_accent() } else { Color::from_rgb_u8(255, 204, 0) };
         let (h, s, _) = hsl([accent.red(), accent.green(), accent.blue()]);
-        let [deep, lit] = crate::smoke::colors(app.get_smoke_color(), (h, s), false);
-        let tint = if app.get_has_track() { app.get_tint() } else { Color::from_rgb_u8(42, 36, 14) };
-        let back = [tint.red(), tint.green(), tint.blue()].map(|c| c as f32);
+        let [_, lit] = crate::smoke::colors(app.get_smoke_color(), (h, s), false);
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let id = NEXT.fetch_add(1, Relaxed);
-        let signals = Arc::new(veil::Signals::default());
-        self.st.borrow_mut().veil = Some(Curtain { id, area: part, signals: signals.clone(), swaps: vec![Box::new(swap)] });
-        app.set_veil_whole(part.is_none());
-        app.set_veil_x(area[0] / k);
-        app.set_veil_y(area[1] / k);
-        app.set_veil_w(area[2] / k);
-        app.set_veil_h(area[3] / k);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.subsec_nanos() ^ d.as_secs() as u32);
+        let signals = Arc::new(gust::Signals::default());
+        self.st.borrow_mut().gust = Some((id, signals.clone()));
+        app.set_veil_sharp(true);
+        app.set_veil(Image::from_rgba8_premultiplied(pic.clone()));
         app.set_veiled(true);
-        let weak = self.ui.clone();
-        veil::spawn(Veil::new(Spot { area, solid, soft, from }, [back, deep, lit], k), times, signals, move |step| {
-            let _ = weak.upgrade_in_event_loop(move |_| with_ctx(|c| c.on_veil(id, step)));
-        });
-    }
-
-    fn on_veil(self: &Rc<Self>, id: u64, step: crate::veil::Step) {
-        use crate::veil::Step;
-        let signals = match &self.st.borrow().veil {
-            Some(v) if v.id == id => v.signals.clone(),
-            _ => return,
+        let wind = match wind {
+            Wind::From(at) => Wind::From(at.map(|v| v * k)),
+            side => side,
         };
-        let ui = self.ui();
-        let app = ui.global::<App>();
-        let covered = matches!(step, Step::Covered(_));
-        match step {
-            Step::Frame(px) | Step::Covered(px) => {
-                app.set_veil_sharp(px.width() as f32 + 2.0 > app.get_veil_w() * ui.window().scale_factor());
-                app.set_veil(Image::from_rgba8_premultiplied(px));
-            }
-            Step::Done => return self.drop_veil(),
-        }
-        if covered {
-            self.finish_swaps();
-            signals.swapped.store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-        signals.shown();
+        // Дым на фоне сдувает туда же.
+        crate::smoke::CALM.store(true, Ordering::Relaxed);
+        crate::smoke::push(match wind {
+            Wind::From([x, y]) => ([x / pic.width() as f32, y / pic.height() as f32], 0.0),
+            Wind::Side(s) => ([0.5, 0.5], s),
+        });
+        let weak = self.ui.clone();
+        let show = move |frame: Option<gust::Pixels>| {
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                with_ctx(|c| {
+                    let signals = match &c.st.borrow().gust {
+                        Some((now, signals)) if *now == id => signals.clone(),
+                        _ => return,
+                    };
+                    match frame {
+                        Some(px) => {
+                            let app = ui.global::<App>();
+                            app.set_veil_sharp(px.width() == ui.window().size().width);
+                            app.set_veil(Image::from_rgba8_premultiplied(px));
+                            signals.busy.store(false, Ordering::Relaxed);
+                        }
+                        None => c.drop_gust(),
+                    }
+                })
+            });
+        };
+        gust::spawn(move || Gust::new(gust::fit(pic, wind), lit, time, seed), signals, show);
+        true
     }
 
-    /// Выполнить то, что ждёт дыма.
-    fn finish_swaps(self: &Rc<Self>) {
-        let swaps = self.st.borrow_mut().veil.as_mut().map(|v| std::mem::take(&mut v.swaps)).unwrap_or_default();
-        for swap in swaps {
-            swap(self);
+    /// Новый экран готов: дуть.
+    fn release(&self) {
+        if let Some((_, signals)) = &self.st.borrow().gust {
+            signals.go.store(true, Ordering::Relaxed);
         }
     }
 
-    fn drop_veil(self: &Rc<Self>) {
-        self.finish_swaps();
-        if let Some(v) = self.st.borrow_mut().veil.take() {
-            v.signals.stop();
+    fn drop_gust(&self) {
+        if let Some((_, signals)) = self.st.borrow_mut().gust.take() {
+            signals.stop.store(true, Ordering::Relaxed);
         }
+        crate::smoke::CALM.store(false, Ordering::Relaxed);
         let ui = self.ui();
         let app = ui.global::<App>();
         app.set_veiled(false);
@@ -5001,7 +4977,6 @@ impl Ctx {
         let Some(url) = t.cover_url(size) else { return };
         let w = self.ui.clone();
         let id = t.id.clone();
-        let from = url.clone();
         self.images.get(&url, size, move |img| {
             with_ctx(|c| {
                 if c.st.borrow().track_id.as_deref() != Some(id.as_str()) {
@@ -5009,14 +4984,9 @@ impl Ctx {
                 }
                 let Some(ui) = w.upgrade() else { return };
                 let app = ui.global::<App>();
-                let old = c.st.borrow_mut().big_url.replace(from.clone());
-                // Та же обложка (соседний трек альбома) остаётся на месте.
-                if app.get_fullscreen() && old.is_some_and(|old| old != from) && app.get_cover_big().size().width > 0 {
-                    let img = img.clone();
-                    c.through_smoke(Haze::Cover, move |c| c.ui().global::<App>().set_cover_big(img));
-                } else {
-                    app.set_cover_big(img.clone());
-                }
+                app.set_cover_big(img.clone());
+                // Смена трека ждала только обложку.
+                c.release();
             })
         });
     }
@@ -5347,7 +5317,7 @@ impl Ctx {
             app.set_eq_gains(ModelRc::from(Rc::new(VecModel::from(c.eq_gains.to_vec()))));
         }
         app.set_quality(c.quality as i32);
-        crate::api::QUALITY.store(c.quality, std::sync::atomic::Ordering::Relaxed);
+        crate::api::QUALITY.store(c.quality, Ordering::Relaxed);
         c.save();
     }
 }

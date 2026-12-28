@@ -431,10 +431,10 @@ export component AppWindow inherits Window {
 
     // Дым перехода — поверх всего, кроме кнопок окна.
     if App.veiled && App.veil.width > 0: Image {
-        x: App.veil-whole ? 0 : App.veil-x;
-        y: App.veil-whole ? 0 : App.veil-y;
-        width: App.veil-whole ? root.width : App.veil-w;
-        height: App.veil-whole ? root.height : App.veil-h;
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
         source: App.veil;
         image-fit: fill;
         image-rendering: App.veil-sharp ? ImageRendering.pixelated : ImageRendering.smooth;

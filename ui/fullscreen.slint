@@ -514,7 +514,7 @@ export component FullscreenPlayer inherits Rectangle {
     Poster {
         x: side ? root.width / 4 - 200px : (root.width - 400px) / 2;
         y: py;
-        animate x { duration: App.motion ? 800ms : 0ms; easing: ease-in-out; }
+        animate x { duration: App.motion && !App.veiled ? 800ms : 0ms; easing: ease-in-out; }
         init => {
             App.cover-x = self.x;
             App.cover-y = self.y;

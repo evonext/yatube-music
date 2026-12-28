@@ -1,12 +1,12 @@
 {
-  "version": 23,
-  "notes": "Windows: дымные переходы, стрелка в большой плеер с «Моей волны», ленту вайбов можно убрать, текст песни без прямоугольника за ним.",
+  "version": 24,
+  "notes": "Windows: переходы переделаны. Старый экран сдувает порывом ветра, и он рассыпается в дым своего цвета, каждый раз по-новому.",
   "files": {
     "windows": {
-      "version": 23,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-23/YaTube-Music.exe",
-      "size": 30396416,
-      "sha256": "d40386f929e8b7556a86e1a650f10e4dca4f2c7ed9b216ba75ec5b6a26ee9672"
+      "version": 24,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-24/YaTube-Music.exe",
+      "size": 30413312,
+      "sha256": "193774137e52e5da77823a6378443ea83c23275ca7fc5c42bdab10aad0ca17d5"
     },
     "androidtv": {
       "version": 22,
