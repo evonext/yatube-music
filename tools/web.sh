@@ -13,7 +13,7 @@ V, OUT = os.environ['V'], 'target/web/chrome/'
 KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5lIMuN2G9vwwGbM1JvQ/VL2dpTS6XUeuNmxCnKxj9+NvL1XOJwz5/bHIfYm53vClo1u7bDUZkNxFbc3aAamIf/78WC5QDLU1PXJZV10aAyM0O0430a1Wbxs5CPNV3dXNTNHIpB+FCU7zADuHkzr9ZojRmks4ZWn89w7oDgLOIMR0AP6nPyjTBaHNdzeiKNuJXblbz9jvnnsy6qLKHUNtUcCnbHZlTRMtN+ZncybGJyG44rXMVyQBtcnv/EngRT9XlsPPiDxYCQih/T6s9vjNsHRh6t/zbmDYEiqmBUnJbSdKnCoqajn8kHaRYvPbtrHOf5qqgkv3a0GZozvreNVGbQIDAQAB'
 read = lambda p: open(p, encoding='utf-8').read()
 def write(p, s): open(OUT + p, 'w', encoding='utf-8').write(s)
-d = json.loads(read('src/assets/uncensor_db.json'))
+d = {} if os.environ.get('STORE') else json.loads(read('src/assets/uncensor_db.json'))
 write('js/db.js', 'window.ORIGINALS_DB = ' + json.dumps({k: d[k] for k in ('urls', 'titles', 'names') if k in d}, ensure_ascii=False, separators=(',', ':')) + ';\n')
 write('js/version.js', f'window.VERSION = {V};\n')
 for n in ('hash', 'api', 'originals', 'bass', 'tape', 'mix', 'mixer', 'player', 'smoke', 'veil', 'update', 'app'): shutil.copy(f'tv/js/{n}.js', OUT + 'js/')
