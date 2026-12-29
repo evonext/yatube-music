@@ -405,28 +405,51 @@ pub fn reject(video: &str) {
     }
 }
 
+/// Артист трека среди тех, кто назван в `by`: «Pink Floyd» есть, а «Pink Floyd Tribute» — нет.
+fn named(t: &Track, by: &str) -> bool {
+    let by = crate::uncensor::norm(by);
+    t.artist_list.iter().map(|a| crate::uncensor::norm(&a.name)).any(|a| !a.is_empty() && by.contains(&a))
+}
+
+/// Название, исполнитель и альбом из строки поиска: «Pink Floyd • The Wall • 3:59».
+fn parts(f: &Found) -> (&str, &str) {
+    let mut p = f.by.split('•').map(str::trim);
+    (p.next().unwrap_or_default(), p.next().unwrap_or_default())
+}
+
+/// Концерт, перепевка или переделка, а сам трек — нет.
+fn another(t: &Track, f: &Found, video: bool) -> bool {
+    let own = format!("{} {}", t.title, t.version);
+    let (by, album) = parts(f);
+    // У видео на втором месте просмотры, а не альбом.
+    let words = format!("{} | {by} | {}", f.title, if video { "" } else { album });
+    let bare = f.title.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| w == "live") && !own.to_lowercase().contains("live");
+    let clean = |s: &str| s.to_lowercase().contains("clean version") || s.to_lowercase().contains("(clean");
+    bare || crate::studio::live(&words) && !crate::studio::live(&own) || crate::studio::altered(&words) && !crate::studio::altered(&own) || clean(&f.title) && !clean(&own)
+}
+
 /// Насколько запись похожа на трек; None — это другая запись.
 fn score(t: &Track, f: &Found) -> Option<f32> {
     use crate::uncensor::norm;
     let diff = (f.seconds - t.duration_ms as f32 / 1000.0).abs();
     let want = norm(&t.title);
-    let (got, by) = (norm(&f.title), norm(&f.by));
+    let got = norm(&f.title);
     if diff > 6.0 || want.is_empty() || !got.contains(&want) {
         return None;
     }
-    let artist = t.artist_list.iter().map(|a| norm(&a.name)).any(|a| !a.is_empty() && (by.contains(&a) || got.contains(&a)));
+    let artist = named(t, parts(f).0);
     // «Скриптонит» там бывает и «Skriptonit»: то же название и та же длина до секунды — та же запись.
-    if !artist && (got != want || diff > 1.5) {
-        return None;
-    }
-    // Концерт, ремикс и караоке — другие записи, если этого слова нет у самого трека.
-    let (own, low) = (format!("{} {}", t.title, t.version).to_lowercase(), f.title.to_lowercase());
-    let other = ["live", "remix", "cover", "karaoke", "clean", "караоке", "ремикс", "кавер", "speed up", "sped up", "slowed", "nightcore"];
-    if other.iter().any(|w| low.contains(w) && !own.contains(w)) {
+    if !artist && (got != want || diff > 1.5) || another(t, f, false) {
         return None;
     }
     // Из двух изданий лучше то, что с пометкой E: в нём ничего не вырезано.
     Some(if artist { 10.0 } else { 0.0 } + if got == want { 2.0 } else { 0.0 } + if f.explicit { 3.0 } else { 0.0 } - diff)
+}
+
+/// Канал самого артиста, а не поклонников и не трибьют-группы.
+fn own_channel(t: &Track, channel: &str) -> bool {
+    let fans = ["tribute", "трибьют", "cover", "karaoke", "show", "fan", "фан", "hd", "lyrics", "band's"];
+    named(t, channel) && !channel.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| fans.contains(&w)) && !channel.starts_with("HD")
 }
 
 /// Насколько видео похоже на трек. У клипа с канала артиста бывает вступление, поэтому длина
@@ -435,37 +458,67 @@ fn score_video(t: &Track, f: &Found) -> Option<f32> {
     use crate::uncensor::norm;
     let diff = (f.seconds - t.duration_ms as f32 / 1000.0).abs();
     let (want, got) = (norm(&t.title), norm(&f.title));
-    let channel = norm(f.by.split('•').next().unwrap_or_default());
-    let named = |s: &str| t.artist_list.iter().map(|a| norm(&a.name)).any(|a| !a.is_empty() && s.contains(&a));
-    let own_channel = named(&channel);
-    if want.is_empty() || !got.contains(&want) || !(own_channel || named(&got)) || diff > if own_channel { 60.0 } else { 4.0 } {
+    let own_channel = own_channel(t, parts(f).0);
+    if want.is_empty() || !got.contains(&want) || !(own_channel || named(t, &f.title)) || diff > if own_channel { 60.0 } else { 4.0 } {
         return None;
     }
     let (own, low) = (format!("{} {}", t.title, t.version).to_lowercase(), f.title.to_lowercase());
-    let other = [
-        "live", "remix", "cover", "karaoke", "clean", "караоке", "ремикс", "кавер", "speed up", "sped up", "slowed", "nightcore", "mashup", "мэшап",
-        "demo", "snippet", "сниппет", "teaser", "тизер", "reverb", "backwards", "назад", "прикол", "минус", "instrumental", "no words", "8d", "bass boosted",
-        "reaction", "реакция", "смотрит", "концерт", " x ", " х ",
-    ];
-    if other.iter().any(|w| low.contains(w) && !own.contains(w)) {
+    let other = ["snippet", "сниппет", "teaser", "тизер", "backwards", "назад", "прикол", "no words", "reaction", "реакция", "смотрит", " x ", " х "];
+    if other.iter().any(|w| low.contains(w) && !own.contains(w)) || another(t, f, true) {
         return None;
     }
     Some(if own_channel { 20.0 - diff / 10.0 } else { -diff })
 }
 
+/// Той же записи нет: годится другое издание той же песни у того же артиста, и длина не важна.
+/// Концерты, перепевки и чужие загрузки — нет. Выше в поиске — лучше.
+fn same_song(t: &Track, f: &Found, video: bool) -> bool {
+    use crate::{studio::core, uncensor::norm};
+    let want = core(&t.title);
+    let by = parts(f).0;
+    let artist = if video { own_channel(t, by) } else { t.artist_list.iter().any(|a| by.split([',', '&']).chain(by.split(" и ")).chain([by]).any(|b| norm(b) == norm(&a.name))) };
+    // Клип бывает подписан «Артист - Название (Official Video)».
+    let title = core(&f.title);
+    let signed = t.artist_list.iter().any(|a| title == norm(&a.name) + &want);
+    let long = t.duration_ms as f32 / 1000.0;
+    // Нарезка на 15 секунд и сборник на час — не песня.
+    let sane = f.seconds > 60.0_f32.min(long * 0.5) && f.seconds < 900.0_f32.max(long * 1.5);
+    // Концерт выбрали сами — студийная тут не замена.
+    let chosen = crate::studio::live(&format!("{} {}", t.title, t.version)) || t.version.trim().eq_ignore_ascii_case("live");
+    !want.is_empty() && artist && (title == want || signed) && sane && !chosen && !another(t, f, video)
+}
+
+/// Что нашлось: та же запись и другое издание той же песни.
+#[derive(Clone, Default, PartialEq, Debug)]
+struct Match {
+    same: Option<String>,
+    song: Option<String>,
+}
+
+fn pick(t: &Track, items: &[Found], video: bool) -> Match {
+    let same = items.iter().filter_map(|f| Some((if video { score_video(t, f) } else { score(t, f) }?, f))).max_by(|a, b| a.0.total_cmp(&b.0));
+    let song = items.iter().find(|f| same_song(t, f, video));
+    Match { same: same.map(|(_, f)| f.id.clone()), song: song.map(|f| f.id.clone()) }
+}
+
 /// Запись трека на YouTube Music в порядке из настроек. Ok(None) — там такой нет.
 pub fn find(t: &Track) -> Res<Option<String>> {
     let video = it().video.load(Relaxed);
-    match lookup(t, video)? {
-        None if it().both.load(Relaxed) => lookup(t, !video),
-        found => Ok(found),
+    let first = lookup(t, video)?;
+    // Концертной записи под видом обычной студийная лучше, чем она же.
+    let studio = crate::studio::disguised(t);
+    if let Some(id) = if studio { &first.song } else { &first.same } {
+        return Ok(Some(id.clone()));
     }
+    let second = if it().both.load(Relaxed) { lookup(t, !video)? } else { Match::default() };
+    Ok(if studio { second.song.or(first.same).or(second.same) } else { second.same.or(first.song).or(second.song) })
 }
 
-fn lookup(t: &Track, video: bool) -> Res<Option<String>> {
+fn lookup(t: &Track, video: bool) -> Res<Match> {
     let key = if video { format!("video:{}", t.id) } else { t.id.clone() };
-    if let Some(v) = cached(&key) {
-        return Ok(v);
+    let song_key = format!("song:{key}");
+    if let (Some(same), Some(song)) = (cached(&key), cached(&song_key)) {
+        return Ok(Match { same, song });
     }
     let opened = lock(&it().page).as_ref().map(|p| p.0);
     // Страница не загрузилась за своё время — каждый следующий трек её долго не ждёт.
@@ -480,23 +533,31 @@ fn lookup(t: &Track, video: bool) -> Res<Option<String>> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+    let mut items = search(format!("{} {} {}", t.artists, t.title, t.version).trim(), video)?;
+    let mut found = pick(t, &items, video);
+    if found == Match::default() && t.artist_list.len() > 1 {
+        // Длинный список гостей сбивает поиск.
+        items = search(&format!("{} {}", t.artist_list[0].name, t.title), video)?;
+        found = pick(t, &items, video);
+    }
+    log(format!("YouTube Music{}: {} - {} → {}, другое издание {}", if video { ", видео" } else { "" }, t.artists, t.title, found.same.as_deref().unwrap_or("нет"), found.song.as_deref().unwrap_or("нет")));
+    remember(&key, found.same.clone());
+    remember(&song_key, found.song.clone());
+    Ok(found)
+}
+
+fn search(q: &str, video: bool) -> Res<Vec<Found>> {
     static N: AtomicU64 = AtomicU64::new(1);
     let n = N.fetch_add(1, Relaxed);
     let (tx, rx) = mpsc::channel();
     lock(&it().asked).insert(n, tx);
-    send(json!({ "c": "find", "n": n, "video": video, "q": format!("{} {} {}", t.artists, t.title, t.version).trim() }));
+    send(json!({ "c": "find", "n": n, "video": video, "q": q }));
     let items = rx.recv_timeout(Duration::from_secs(10));
     lock(&it().asked).remove(&n);
-    let Ok(items) = items else {
+    items.unwrap_or_else(|_| {
         reload();
-        return Err("поиск YouTube Music не ответил".into());
-    };
-    let items = items?;
-    let best = items.iter().filter_map(|f| Some((if video { score_video(t, f) } else { score(t, f) }?, f))).max_by(|a, b| a.0.total_cmp(&b.0));
-    let id = best.map(|(_, f)| f.id.clone());
-    log(format!("YouTube Music{}: {} - {} → {}", if video { ", видео" } else { "" }, t.artists, t.title, id.as_deref().unwrap_or("нет")));
-    remember(&key, id.clone());
-    Ok(id)
+        Err("поиск YouTube Music не ответил".into())
+    })
 }
 
 #[cfg(target_os = "android")]
@@ -768,6 +829,53 @@ mod tests {
         *lock(&it().page) = None;
     }
 
+    /// Концертный «Another Brick in The Wall Pt. 2» на 6:23: ответы живого сайта по порядку.
+    #[test]
+    fn a_studio_take_is_found_when_the_length_differs() {
+        let f = |id: &str, title: &str, by: &str, seconds: f32| Found { id: id.into(), title: title.into(), by: by.into(), seconds, explicit: false };
+        let track = |title: &str, album: &str, ms: u32| {
+            crate::api::parse_track(&json!({"id": 1, "title": title, "durationMs": ms, "artists": [{"id": 1, "name": "Pink Floyd"}], "albums": [{"id": 1, "title": album}]})).unwrap()
+        };
+        let songs = [
+            f("big", "Another Brick In The Wall Pt.2", "Big One • Live At Valle Dei Templi • 6:29", 389.0),
+            f("run", "Run Like Hell", "Pink Floyd • The Wall • 4:24", 264.0),
+            f("tribute", "Another Brick in the Wall, Pt. 2", "Claudio Russo и Stefano De Siena • History of the Music (Pink Floyd Tribute) • 3:31", 211.0),
+            f("pulse", "Another Brick in the Wall, Pt. 2 (Live)", "Pink Floyd • Pulse • 7:08", 428.0),
+            f("studio", "Another Brick in the Wall, Pt. 2", "Pink Floyd • The Wall • 3:59 • 312 млн прослушиваний", 239.0),
+            f("karaoke", "Another Brick in the Wall, Pt. 2 (Karaoke Version) (Originally Performed By Pink Floyd)", "Amazing Karaoke • Another Brick • 3:34", 214.0),
+        ];
+        let clips = [
+            f("aussie", "Another Brick in the Wall Pt 2 performed by The Australian Pink Floyd Show in 2013", "Alan Turing • 3,1 млн просмотров • 8:39", 519.0),
+            f("fan", "Pink Floyd - The Wall 1980 Another Brick in The Wall", "HDPinkFloyd • 8,6 млн просмотров • 7:49", 469.0),
+            f("clip", "Another Brick in the Wall, Pt. 2", "Pink Floyd • 71 млн просмотров • 3:19", 199.0),
+        ];
+        let t = track("Another Brick in The Wall Pt. 2", "The Wall Live in London 1980", 383_000);
+        assert_eq!(pick(&t, &songs, false), Match { same: None, song: Some("studio".into()) });
+        assert_eq!(pick(&t, &clips, true), Match { same: None, song: Some("clip".into()) });
+        // Концерт, который выбрали сами, студийной не подменяется.
+        let t = track("Another Brick in the Wall, Pt. 2 (Live)", "Pulse", 428_000);
+        assert_eq!(pick(&t, &songs, false), Match { same: Some("pulse".into()), song: None });
+        let t = track("Another Brick in the Wall, Pt. 1", "The Wall Live in London 1980", 250_000);
+        assert_eq!(pick(&t, &songs, false), Match::default());
+    }
+
+    /// Ответы живого сайта из файла: `LIVE=/tmp/live.json cargo test live_answers -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_answers() {
+        let all: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(std::env::var("LIVE").unwrap()).unwrap()).unwrap();
+        for v in all {
+            let t = crate::api::parse_track(&json!({"id": 1, "title": v["title"], "durationMs": v["sec"].as_u64().unwrap() * 1000, "artists": [{"id": 1, "name": v["by"]}], "albums": [{"id": 1, "title": v["album"]}]})).unwrap();
+            println!("{} - {} [{} {}:{:02}]{}", t.artists, t.title, t.album_title, t.duration_ms / 60_000, t.duration_ms / 1000 % 60, if crate::studio::disguised(&t) { " КОНЦЕРТ" } else { "" });
+            for (kind, video) in [("song", false), ("video", true)] {
+                let items: Vec<Found> = serde_json::from_value(v[kind].clone()).unwrap();
+                let m = pick(&t, &items, video);
+                let show = |id: &Option<String>| id.as_ref().and_then(|id| items.iter().find(|f| f.id == *id)).map_or("—".into(), |f| format!("{} | {}", f.title, f.by));
+                println!("   {kind}: та же {}\n          издание {}", show(&m.same), show(&m.song));
+            }
+        }
+    }
+
     #[test]
     fn matching_picks_the_same_recording() {
         let track = |title: &str, by: &str, ms: u32| crate::api::parse_track(&json!({"id": 1, "title": title, "durationMs": ms, "artists": [{"id": 1, "name": by}]})).unwrap();
@@ -782,6 +890,12 @@ mod tests {
         assert!(score(&t, &f("Про красивую жизнь", "Банд’Эрос", 222.0, true)) > clean);
         let t = track("Бар «2 лесбухи»", "Jillzay", 237_000);
         assert!(score(&t, &f("Бар 2 лесбухи (feat. MAGG '98, Cheenah, Benz & Скриптонит)", "JILLZAY • Open Season • 3:58", 238.0, true)).is_some());
+
+        // Имя артиста в названии альбома или на чужом канале — ещё не артист.
+        let t = track("Another Brick in the Wall, Pt. 2", "Pink Floyd", 239_000);
+        assert!(score(&t, &f("Another Brick in the Wall, Pt. 2", "Claudio Russo • History of the Music (Pink Floyd Tribute) • 3:59", 239.0, false)).is_none());
+        assert!(score(&t, &f("Another Brick in the Wall, Pt. 2 (In the Style of Pink Floyd) [Backing Track]", "Tribute Band Karaoke • Karaoke, Vol 1 • 3:59", 239.0, false)).is_none());
+        assert!(score(&t, &f("Another Brick In The Wall (Part II)", "Pink Floyd • The Wall • 3:59", 239.0, false)).is_some());
 
         let t = track("ASPHALT 8", "MACAN", 132_000);
         let clip = score_video(&t, &f("ASPHALT 8", "MACAN • 125M views • 2:16", 136.0, false));

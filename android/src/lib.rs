@@ -60,6 +60,8 @@ mod save;
 mod secret;
 #[path = "../../src/stream.rs"]
 mod stream;
+#[path = "../../src/studio.rs"]
+mod studio;
 #[path = "../../src/tags.rs"]
 #[allow(dead_code)]
 mod tags;

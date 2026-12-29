@@ -148,7 +148,7 @@ component WaveTile inherits Rectangle {
         height: parent.height;
         text: root.card.name;
         color: root.active ? #ff0 : #fff;
-        font-size: 19px;
+        font-size: 18px;
         font-weight: 600;
         wrap: word-wrap;
         overflow: elide;
@@ -387,7 +387,8 @@ export component CarHome inherits Rectangle {
         y: root.strip-y;
         width: root.width;
         height: root.strip-h;
-        property <length> tile: 216px;
+        // Самое длинное слово («Тренироваться») должно влезать целиком.
+        property <length> tile: 252px;
         content-width: max(self.width, 2 * root.pad + root.wheel.length * (self.tile + 12px) - 12px);
         content-height: self.height;
         for card[i] in root.wheel: WaveTile {

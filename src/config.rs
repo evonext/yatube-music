@@ -107,6 +107,8 @@ pub struct Config {
     pub wave_motion: bool,
     /// Крупный экран для машины на магнитоле и планшете (Android).
     pub car_mode: bool,
+    /// Студийные записи вместо концертных, которые выдают себя за обычные (`studio.rs`).
+    pub studio: bool,
     /// Подставлять треки из своей папки.
     pub own_files: bool,
     /// Папка своих файлов на компьютере; пусто — «Музыка/Оригиналы».
@@ -188,6 +190,7 @@ impl Default for Config {
             add_to_end: false,
             wave_motion: cfg!(not(target_os = "android")),
             car_mode: true,
+            studio: true,
             own_files: false,
             own_dir: String::new(),
             youtube: false,

@@ -11,6 +11,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
@@ -33,6 +35,7 @@ import org.json.JSONObject;
 public final class Updater {
     private static final String FEED = "https://raw.githubusercontent.com/evonext/yatube-music/main/version.json";
     private static final String APK = "update.apk";
+    private static final String PAGE = "https://evonext.github.io/yatube-music/";
     private static final long EVERY = 6 * 3600_000L;
     private static long checked;
 
@@ -78,12 +81,54 @@ public final class Updater {
                 if (asked) say("Стоит версия " + mine + ", новее нет");
                 return;
             }
+            // Система ставит поверх только APK с той же подписью. Чужую она отвергнет уже после
+            // скачивания, с невнятной ошибкой, поэтому проверяем заранее и объясняем сами.
+            final String signer = file.optString("signer");
+            if (!signer.isEmpty() && !signer.equalsIgnoreCase(mySigner())) {
+                a.runOnUiThread(() -> reinstall(latest, file));
+                return;
+            }
             final SharedPreferences keep = a.getSharedPreferences("update", 0);
             if (!asked && keep.getInt("later", 0) == latest && System.currentTimeMillis() - keep.getLong("at", 0) < 24 * 3600_000L) return;
             a.runOnUiThread(() -> offer(latest, feed.optString("notes"), file, keep));
         } catch (Exception e) {
             Log.w("YaTube", "обновление: " + e);
             if (asked) say("Не получилось проверить обновления: " + e.getMessage());
+        }
+    }
+
+    /** SHA-256 сертификата, которым подписано само приложение. */
+    private String mySigner() throws Exception {
+        PackageManager pm = a.getPackageManager();
+        Signature[] all = Build.VERSION.SDK_INT >= 28
+            ? pm.getPackageInfo(a.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES).signingInfo.getApkContentsSigners()
+            : pm.getPackageInfo(a.getPackageName(), PackageManager.GET_SIGNATURES).signatures;
+        StringBuilder hex = new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(all[0].toByteArray())) hex.append(String.format("%02x", b));
+        return hex.toString();
+    }
+
+    /** Подпись сменилась: обновиться поверх нельзя, нужна установка заново. */
+    private void reinstall(int latest, JSONObject file) {
+        if (a.isFinishing()) return;
+        // Через браузер: файл ляжет в «Загрузки» и переживёт удаление приложения.
+        final String url = file.optString("url");
+        new AlertDialog.Builder(a).setTitle("Вышла версия " + latest + ": нужна переустановка")
+            .setMessage("Эту версию подписали новым ключом. Поверх старой Android её не ставит, поэтому обычное обновление не сработает.\n\n"
+                + "1. Нажмите «Скачать»: файл сохранится в «Загрузки».\n"
+                + "2. Удалите это приложение.\n"
+                + "3. Откройте скачанный файл в «Загрузках».\n\n"
+                + "Лайки и плейлисты в аккаунте останутся, войти придётся заново. Дальше обновления снова будут ставиться сами.")
+            .setPositiveButton("Скачать", (d, n) -> browse(url.startsWith("https://") ? url : PAGE))
+            .setNeutralButton("Страница загрузок", (d, n) -> browse(PAGE))
+            .setNegativeButton("Потом", null).show();
+    }
+
+    private void browse(String url) {
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            say("Откройте " + PAGE);
         }
     }
 

@@ -19,11 +19,16 @@ git push -q origin "$C:refs/heads/files-$V"
 unset GIT_INDEX_FILE
 
 V=$V NOTES="$1" ONLY="${ONLY:-}" python3 - <<'PY'
-import hashlib, json, os, re
+import hashlib, json, os, re, subprocess
 v, d = int(os.environ['V']), os.environ['FILES']
 def about(name):
     b = open(f'{d}/{name}', 'rb').read()
-    return {'url': f'https://raw.githubusercontent.com/evonext/yatube-music/files-{v}/{name}', 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
+    out = {'url': f'https://raw.githubusercontent.com/evonext/yatube-music/files-{v}/{name}', 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
+    # Чем подписан APK: старую подпись система поверх не пустит, и обновление должно сказать об этом заранее.
+    if name.endswith('.apk'):
+        certs = subprocess.run([f"{os.environ['ANDROID_HOME']}/build-tools/35.0.0/apksigner", 'verify', '--print-certs', f'{d}/{name}'], capture_output=True, text=True, check=True).stdout
+        out['signer'] = re.search(r'SHA-256 digest: (\w+)', certs).group(1)
+    return out
 names = {'windows': 'YaTube-Music.exe', 'android': 'YaTube-Music-Android.apk', 'lite': 'YaTube-Music-Lite.apk', 'androidtv': 'YaTube-Music-AndroidTV.apk', 'tv': 'tv.json', 'chrome': 'YaTube-Music-Chrome.zip', 'firefox': 'YaTube-Music-Firefox.xpi'}
 only = os.environ.get('ONLY', '').split()
 before = json.load(open('version.json', encoding='utf-8'))['files']

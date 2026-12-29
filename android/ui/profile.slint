@@ -28,6 +28,8 @@ export global Prof {
     in-out property <bool> wave-motion;
     // Крупный экран для машины на магнитоле и планшете.
     in-out property <bool> car-mode: true;
+    // Студийные записи вместо концертных.
+    in-out property <bool> studio: true;
     // Подставлять треки из своей папки.
     in-out property <bool> own-files;
     callback open-holes();
@@ -535,6 +537,17 @@ component SettingsPage inherits Screen {
         }
         SetRow {
             icons: root.icons;
+            title: "Студийная вместо концертной";
+            text: "Если под обычным названием лежит запись с концерта, искать студийную. Концерты, подписанные «Live», остаются";
+            kind: 1;
+            on: Prof.studio;
+            clicked => {
+                Prof.studio = !Prof.studio;
+                Prof.changed();
+            }
+        }
+        SetRow {
+            icons: root.icons;
             title: "Свои файлы вместо зацензуренных";
             text: "Папка «Музыка/Оригиналы», имя файла: Артист - Название.mp3. Добавляйте только музыку, на которую у вас есть права";
             kind: 1;
@@ -930,7 +943,7 @@ export component LogoutSheet inherits Sheet {
     open <=> Prof.logout-open;
     Text {
         y: 48px;
-        width: parent.width;
+        width: root.panel-width;
         text: "Точно выйти из аккаунта?";
         color: T.fg;
         font-size: 24px;
@@ -940,7 +953,7 @@ export component LogoutSheet inherits Sheet {
     Rectangle {
         x: 16px;
         y: 116px;
-        width: parent.width - 32px;
+        width: root.panel-width - 32px;
         height: 50px;
         border-radius: 25px;
         background: T.dark ? #fff : #2a2a33;
@@ -960,7 +973,7 @@ export component LogoutSheet inherits Sheet {
     Rectangle {
         x: 16px;
         y: 180px;
-        width: parent.width - 32px;
+        width: root.panel-width - 32px;
         height: 50px;
         border-radius: 25px;
         background: T.card;

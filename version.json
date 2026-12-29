@@ -1,12 +1,19 @@
 {
-  "version": 26,
-  "notes": "Windows: новые переходы «Дым» и «Из дыма», скорость настраивается. Ветер стал легче. Переходы по умолчанию выключены: Настройки, «Переходы».",
+  "version": 27,
+  "notes": "ВАЖНО: не нажимайте «Обновить». Эта версия подписана новым ключом, и поверх старой Android её не поставит.\n\nОдин раз сделайте так:\n1. Нажмите «Потом».\n2. В браузере откройте evonext.github.io/yatube-music и скачайте версию для Android.\n3. Удалите YaTube Music.\n4. Откройте скачанный файл и войдите заново. Лайки и плейлисты в аккаунте останутся.\n\nДальше обновления снова будут ставиться сами. Строка ниже осталась от старой версии, сейчас она неверна.",
   "files": {
     "windows": {
-      "version": 26,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-26/YaTube-Music.exe",
-      "size": 30570496,
-      "sha256": "4a290499c9f3db8a4689a17d35baa7f43803d09ba9a5f7b71627dff019f856dd"
+      "version": 27,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-27/YaTube-Music.exe",
+      "size": 30385152,
+      "sha256": "b594764a855cd893999b82c4c0197b08754a9c392a402c4b58a4301ef37211a4"
+    },
+    "android": {
+      "version": 27,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-27/YaTube-Music-Android.apk",
+      "size": 12768893,
+      "sha256": "df2b36bcabbdd6a1c22cb83f85314637ff18d6228c6cfa4751416e5dffa0e4a7",
+      "signer": "0699f61e43873036b45a35b87f287102566ab8621512e3f82b8769782fa003d6"
     },
     "androidtv": {
       "version": 22,
@@ -31,12 +38,6 @@
       "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-22/YaTube-Music-Firefox.xpi",
       "size": 129391,
       "sha256": "44f05bdd54b249fd10b11fc5a1a46b63ae8798da63fa1e5d034c223bf8a1ca79"
-    },
-    "android": {
-      "version": 20,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-20/YaTube-Music-Android.apk",
-      "size": 12695165,
-      "sha256": "fa0e9d3b87a938da43e7cb2e818830fa5baf9f065bb1049e0e0b8b498b21b2ea"
     }
   }
 }

@@ -652,6 +652,13 @@ export component SettingsPage inherits Rectangle {
                 clicked => { App.setting("download-flac"); }
             }
             SettingItem {
+                title: T.t("Студийная вместо концертной");
+                desc: T.t("Если под обычным названием лежит запись с концерта. Концерты с пометкой Live остаются");
+                toggle: true;
+                on: App.studio;
+                clicked => { App.setting("studio"); }
+            }
+            SettingItem {
                 title: T.t("Свои файлы вместо зацензуренных");
                 desc: T.t("Только музыка, на которую есть права. Артист - Название.mp3");
                 toggle: true;

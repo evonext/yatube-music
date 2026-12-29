@@ -32,11 +32,30 @@ struct Db {
     index: HashMap<String, Vec<String>>,
 }
 
+/// Номер части: цифрой, римской цифрой или словом.
+fn part_number(s: &str) -> Option<u32> {
+    let words = [["i", "one"], ["ii", "two"], ["iii", "three"], ["iv", "four"], ["v", "five"], ["vi", "six"], ["vii", "seven"], ["viii", "eight"], ["ix", "nine"]];
+    s.parse().ok().or_else(|| words.iter().position(|w| w.contains(&s)).map(|i| i as u32 + 1))
+}
+
 /// Название без регистра, кавычек, знаков и «feat. …»: в каталоге и в файле они пишутся по-разному.
+/// «Part 2», «Pt. II» и «Часть 2» — одно и то же.
 pub fn norm(s: &str) -> String {
     let s = s.to_lowercase().replace('ё', "е");
     let cut = ["(feat", "[feat", " feat.", " feat ", "(ft", " ft."].iter().filter_map(|m| s.find(m)).min().unwrap_or(s.len());
-    s[..cut].chars().filter(|c| c.is_alphanumeric() || *c == '*').collect()
+    let words: Vec<&str> = s[..cut].split(|c: char| !c.is_alphanumeric() && c != '*').filter(|w| !w.is_empty()).collect();
+    let (mut out, mut i) = (String::with_capacity(cut), 0);
+    while i < words.len() {
+        let part = ["pt", "part", "часть", "ч"].contains(&words[i]);
+        if let Some(n) = words.get(i + 1).filter(|_| part).and_then(|w| part_number(w)) {
+            out += &format!("pt{n}");
+            i += 2;
+        } else {
+            out += words[i];
+            i += 1;
+        }
+    }
+    out
 }
 
 fn artists(s: &str) -> Vec<String> {

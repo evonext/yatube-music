@@ -421,6 +421,9 @@ export component TrackRow inherits Rectangle {
 export component Sheet inherits Rectangle {
     in-out property <bool> open;
     in property <length> panel-height;
+    // На широком экране шторка уже окна. Внутри неё `parent.width` — это ширина окна, поэтому
+    // содержимое берёт ширину отсюда.
+    out property <length> panel-width: min(root.width, 520px);
     in property <color> panel-color: T.sheet;
     visible: root.open || panel.y < root.height - 1px;
     // Насколько шторку утянули пальцем вниз.
@@ -448,7 +451,7 @@ export component Sheet inherits Rectangle {
                 duration: swipe.swiping ? 0ms : 280ms;
                 easing: ease-out;
             }
-            width: min(root.width, 520px);
+            width: root.panel-width;
             height: min(root.panel-height, max(0px, root.height - 24px));
             background: root.panel-color;
             border-top-left-radius: 24px;

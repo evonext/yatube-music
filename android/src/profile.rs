@@ -47,6 +47,8 @@ pub fn bind(ui: &App, player: &Player) {
     p.set_to_end(c.add_to_end);
     p.set_wave_motion(c.wave_motion);
     p.set_car_mode(c.car_mode);
+    p.set_studio(c.studio);
+    player.send(Cmd::Studio(c.studio));
     p.set_own_files(c.own_files);
     if c.own_files {
         crate::uncensor::set_own_dir(own_dir());
@@ -103,6 +105,10 @@ pub fn bind(ui: &App, player: &Player) {
         c.allow_explicit = allow;
         c.add_to_end = p.get_to_end();
         c.wave_motion = p.get_wave_motion();
+        if c.studio != p.get_studio() {
+            c.studio = p.get_studio();
+            pl.send(Cmd::Studio(c.studio));
+        }
         if c.own_files != p.get_own_files() {
             c.own_files = p.get_own_files();
             if c.own_files && !crate::sys::read_music_permission() {

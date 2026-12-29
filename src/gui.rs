@@ -2128,6 +2128,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     ui.global::<T>().set_lang(cfg.lang.clone().into());
     ui.global::<T>().on_tr(|s: SharedString| SharedString::from(crate::i18n::tr(s.as_str())));
     app.set_nav_collapsed(cfg.navbar_collapsed);
+    app.set_studio(cfg.studio);
+    crate::studio::ENABLED.store(cfg.studio, Ordering::Relaxed);
     app.set_own_files(cfg.own_files);
     app.set_own_dir(own_dir(&cfg).display().to_string().into());
     apply_own_files(&cfg);
@@ -3791,6 +3793,14 @@ impl Ctx {
             "extensions" => {
                 self.sync_extensions();
                 sys::open_url(&crate::extensions::dir().display().to_string());
+            }
+            "studio" => {
+                let on = !app.get_studio();
+                app.set_studio(on);
+                let mut st = self.st.borrow_mut();
+                st.cfg.studio = on;
+                st.cfg.save();
+                self.player.send(Cmd::Studio(on));
             }
             "own-files" => {
                 let on = !app.get_own_files();

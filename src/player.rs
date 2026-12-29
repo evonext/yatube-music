@@ -116,6 +116,8 @@ pub enum Cmd {
     PlayPause,
     /// Играть через YouTube Music или из Яндекса. Текущий трек переходит туда же.
     External(bool),
+    /// Студийные записи вместо концертных.
+    Studio(bool),
     /// На YouTube Music играть видео, а не трек.
     ExternalOrder { video: bool, both: bool },
     /// Поставить на паузу, даже если трек ещё грузится (уже на паузе — ничего не делать).
@@ -164,6 +166,8 @@ enum Msg {
     Audio { gen: u64, res: Res<Audio> },
     /// Запись текущего трека на YouTube Music.
     Remote { gen: u64, res: Res<Option<String>> },
+    /// Студийная версия концертной записи `id`, если она есть.
+    Studio { id: String, res: Res<Option<Track>> },
     /// Конец текущего трека и начало следующего разобраны: можно сводить.
     Shapes { pair: (String, String), shapes: Option<(Shape, Shape)> },
     Prefetch { id: String, res: Res<Audio> },
@@ -622,6 +626,10 @@ struct Engine {
     looked: Option<String>,
     /// Про то, что YouTube Music не отвечает, уже сказали.
     remote_warned: bool,
+    /// Концертные записи, которым студийную версию уже искали. Ложь — ещё ищем.
+    studio: HashMap<String, bool>,
+    /// Про замену концертной записи и про то, что её нет, уже сказали.
+    studio_told: [bool; 2],
     tx: Sender<Msg>,
     bg: Sender<Job>,
     shared: Arc<Mutex<Shared>>,
@@ -660,6 +668,8 @@ struct Engine {
     silent: (Arc<AtomicI64>, f64),
     /// Как загрузить трек (в тестах — без Яндекса).
     loader: Loader,
+    /// Чем искать студийную версию.
+    seeker: fn(&Api, &Track) -> Res<Option<Track>>,
     /// Когда начали грузить текущий трек. None — не грузим.
     load_started: Option<Instant>,
     /// Связь оборвалась: когда повторить загрузку текущего трека и какая это попытка.
@@ -757,6 +767,8 @@ impl Engine {
             remote_idle: None,
             looked: None,
             remote_warned: false,
+            studio: HashMap::new(),
+            studio_told: [false; 2],
             tx,
             bg,
             shared,
@@ -777,6 +789,7 @@ impl Engine {
             base: 0.0,
             silent: (Arc::default(), 1.0),
             loader: Arc::new(load_track),
+            seeker: crate::studio::find,
             load_started: None,
             reload_at: None,
             net_fails: 0,
@@ -1833,6 +1846,7 @@ impl Engine {
                 }
                 self.download_yandex();
             }
+            Msg::Studio { id, res } => self.studio_found(id, res),
             Msg::Shapes { pair, shapes } => {
                 if let Some(m) = self.mix.as_mut().filter(|m| m.pair == pair) {
                     m.shapes = shapes;
@@ -1907,6 +1921,10 @@ impl Engine {
                 let _ = done.send(());
             }
             Cmd::External(on) => crate::ytmusic::set_on(on),
+            Cmd::Studio(on) => {
+                crate::studio::ENABLED.store(on, Ordering::Relaxed);
+                self.studio.clear();
+            }
             Cmd::ExternalOrder { video, both } => {
                 crate::ytmusic::set_order(video, both);
                 self.looked = None;
@@ -2496,6 +2514,13 @@ impl Engine {
         self.reload_at = None;
         self.net_fails = 0;
         let Some(t) = self.current.clone() else { return };
+        if self.look_for_studio(&t) {
+            let mut s = self.sh();
+            (s.track_generation, s.track) = (self.gen, Some(t.clone()));
+            (s.position, s.duration, s.loading) = (0.0, t.duration_ms as f32 / 1000.0, true);
+            s.format.clear();
+            return;
+        }
         // Как у оригинала, трек начат сразу, а не когда докачался: иначе пропуск до загрузки
         // не доходит до волны, и она отдаёт этот трек снова.
         self.begin_listen(&t, false);
@@ -2523,7 +2548,61 @@ impl Engine {
         self.start_download();
     }
 
+    /// Концертной записи поискать студийную версию. Истина — ответа надо подождать.
+    fn look_for_studio(&mut self, t: &Track) -> bool {
+        if !crate::studio::disguised(t) || crate::uncensor::has(&t.id) {
+            return false;
+        }
+        if let Some(done) = self.studio.get(&t.id) {
+            return !done;
+        }
+        let Some(api) = self.api.clone() else { return false };
+        self.studio.insert(t.id.clone(), false);
+        let (t, tx, seek) = (t.clone(), self.tx.clone(), self.seeker);
+        thread::spawn(move || {
+            let res = seek(&api, &t);
+            let _ = tx.send(Msg::Studio { id: t.id, res });
+        });
+        true
+    }
+
+    fn studio_found(&mut self, id: String, res: Res<Option<Track>>) {
+        // Поиск отменили, пока он шёл: настройку сменили.
+        let Some(done) = self.studio.get_mut(&id) else { return };
+        *done = true;
+        let waiting = !self.loaded && self.load_started.is_none() && self.current.as_ref().is_some_and(|t| t.id == id);
+        let found = res.unwrap_or_else(|e| {
+            log(format!("студийная версия: {e}"));
+            // Сеть моргнула — в другой раз искать снова.
+            if !waiting {
+                self.studio.remove(&id);
+            }
+            None
+        });
+        if let Some(studio) = &found {
+            let list = self.list.as_mut().into_iter().flat_map(|l| l.all.iter_mut());
+            for t in list.chain(self.queue.iter_mut()).chain(self.current.as_mut().filter(|_| waiting)).filter(|t| t.id == id) {
+                *t = studio.clone();
+            }
+        }
+        if waiting {
+            // На YouTube студийная есть почти всегда, там говорить не о чем.
+            let quiet = found.is_none() && crate::ytmusic::on();
+            if !quiet && !std::mem::replace(&mut self.studio_told[found.is_some() as usize], true) {
+                self.error(if found.is_some() { "Вместо концертной записи включаю студийную" } else { "Студийной версии в Яндексе нет, играет концертная. Студийную можно включить через YouTube" });
+            }
+            self.start_current();
+        } else {
+            self.prefetch_next();
+        }
+        (self.notify)();
+    }
+
     fn start_download(&mut self) {
+        // Ищется студийная версия: трек включит ответ, а концертную качать незачем.
+        if self.current.as_ref().is_some_and(|t| self.studio.get(&t.id) == Some(&false)) {
+            return;
+        }
         if !crate::ytmusic::on() {
             return self.download_yandex();
         }
@@ -2552,7 +2631,10 @@ impl Engine {
         if !self.loaded || Instant::now() < self.prefetch_after {
             return;
         }
-        let Some(next) = self.queue.front() else { return };
+        let Some(next) = self.queue.front().cloned() else { return };
+        if self.look_for_studio(&next) {
+            return;
+        }
         if crate::ytmusic::on() {
             // Найти запись заранее, чтобы переключение не ждало поиска.
             if self.pos() >= PREFETCH_AFTER && self.looked.as_ref() != Some(&next.id) {
@@ -3094,6 +3176,53 @@ mod net_tests {
             thread::sleep(Duration::from_millis(20));
         }
         None
+    }
+
+    /// Альбом с концерта: у «t1» и «t3» студийные версии есть (номера 101 и 103), у «t2» нет, а «t4»
+    /// подписан как концертный и остаётся.
+    #[test]
+    fn a_concert_take_gives_way_to_the_studio_one() {
+        let base = server();
+        let log: Arc<Mutex<Vec<String>>> = Default::default();
+        let (tx, rx) = mpsc::channel();
+        let shared: Arc<Mutex<Shared>> = Default::default();
+        let p = Player { tx: tx.clone(), shared: shared.clone(), likes: Default::default(), dislikes: Default::default(), eq: Default::default() };
+        let seen = log.clone();
+        let (likes, eq) = (p.likes.clone(), p.eq.clone());
+        thread::spawn(move || {
+            let mut e = Engine::new(tx, shared, likes, Arc::new(|| {}), eq);
+            e.fake_output = Some(Arc::new(AtomicBool::new(false)));
+            e.api = Some(Api::new(""));
+            e.seeker = |_, t| {
+                thread::sleep(Duration::from_millis(200));
+                let id: u32 = t.id.parse().unwrap();
+                Ok((id != 2).then(|| concert(id + 100, "Студийный")))
+            };
+            e.loader = Arc::new(move |api: &Api, t: &Track| {
+                seen.lock().unwrap().push(t.id.clone());
+                load_fixed_url(api, format!("{base}/ok")).map(|(b, d)| (b, d, "MP3".into()))
+            });
+            e.run(rx)
+        });
+        let mut tracks: Vec<Track> = (1..=4).map(|i| concert(i, "Live in London 1980")).collect();
+        tracks[3].version = "Live".into();
+        p.send(Cmd::PlayList { source: Source::List { kind: ListKind::Tracks, id: String::new(), title: String::new() }, tracks, start: 0, after: After::Loop });
+        p.send(Cmd::Resume);
+        assert!(wait(&p, "101", 0.3, 5.0).is_some(), "вместо концертной играет студийная");
+        assert_eq!(p.state().track.unwrap().album_title, "Студийный", "и подпись, и обложка её же");
+        assert!(p.state().error.is_some_and(|(e, _)| e.contains("студийную")));
+        for id in ["2", "103", "4"] {
+            p.send(Cmd::Next);
+            assert!(wait(&p, id, 0.3, 5.0).is_some(), "{id}: {:?}", p.state().track.map(|t| t.id));
+        }
+        // Назад — снова студийная, без нового поиска и без концертной.
+        p.send(Cmd::Prev);
+        assert!(wait(&p, "103", 0.3, 5.0).is_some());
+        assert!(!log.lock().unwrap().iter().any(|id| id == "1" || id == "3"), "концертную качать незачем: {:?}", log.lock().unwrap());
+    }
+
+    fn concert(id: u32, album: &str) -> Track {
+        crate::api::parse_track(&serde_json::json!({"id": id, "title": format!("t{}", id % 100), "durationMs": 60_000, "artists": [{"id": 1, "name": "Band"}], "albums": [{"id": 1, "title": album}]})).unwrap()
     }
 
     /// Поддельная страница YouTube Music: включает видео по команде, идёт сама, в конце включает

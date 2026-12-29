@@ -39,6 +39,7 @@ mod secret;
 #[cfg(windows)]
 mod smtc;
 mod stream;
+mod studio;
 #[cfg_attr(windows, path = "sys/windows.rs")]
 #[cfg_attr(target_os = "linux", path = "sys/linux.rs")]
 mod sys;
