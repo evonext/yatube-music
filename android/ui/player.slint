@@ -2,7 +2,7 @@
 // треки, плейлисты, таймер и звук. Координаты в dp сняты с оригинала на экране 411 dp.
 
 import { Smoke, SmokeView } from "smoke.slint";
-import { Now, IconButton, SkipIcon, DeviceIcon, CollapseIcon, Cover, TrackRow, T, UncensorTag } from "common.slint";
+import { Now, IconButton, SkipIcon, DeviceIcon, CollapseIcon, Cover, TrackRow, T, UncensorTag, TitleLine } from "common.slint";
 
 /// Кнопка 72×48 под плеером: повтор, текст, таймер, звук.
 component PillButton inherits Rectangle {
@@ -421,28 +421,18 @@ export component Player inherits Rectangle {
                         Now.open-artist(-1);
                     }
                 }
-                HorizontalLayout {
+                TitleLine {
                     x: 92.2px;
                     y: 25px;
                     width: controls.width - 92.2px - 111.8px;
                     height: 30px;
-                    alignment: start;
-                    spacing: 6px;
-                    Text {
-                        text: Now.version == "" ? Now.title : Now.title + " (" + Now.version + ")";
-                        color: #fff;
-                        font-size: 21px;
-                        font-weight: 700;
-                        overflow: elide;
-                        vertical-alignment: center;
-                    }
-                    if Now.explicit: Image {
-                        y: 7px;
-                        width: 16px;
-                        height: 16px;
-                        source: Now.icons.explicit;
-                        colorize: #ffffffcc;
-                    }
+                    text: Now.version == "" ? Now.title : Now.title + " (" + Now.version + ")";
+                    color: #fff;
+                    font-size: 21px;
+                    font-weight: 700;
+                    explicit: Now.explicit;
+                    icon: Now.icons.explicit;
+                    icon-color: #ffffffcc;
                 }
                 Text {
                     x: 92.2px;

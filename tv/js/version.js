@@ -1,1 +1,1 @@
-window.VERSION = 27;
+window.VERSION = 28;

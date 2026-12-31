@@ -1,6 +1,6 @@
 // Фон «Моей волны» рисует OpenGL под прозрачным окном.
 
-import { Icons, WheelCard, Row, ArtistCard, Now, Cover, SourceRow, T } from "common.slint";
+import { Icons, WheelCard, Row, ArtistCard, Now, Cover, SourceRow, T, TitleLine } from "common.slint";
 import { Player } from "player.slint";
 import { MenuSheet, QualitySheet, TimerSheet, TrackSheet, PickSheet, ArtistsSheet, AboutSheet, SortSheet } from "sheets.slint";
 import { Prof, AccountItem, ProfileScreens, AboutPage, LogoutSheet } from "profile.slint";
@@ -475,28 +475,20 @@ export component App inherits Window {
                     height: parent.height;
                     background: #ffffff14;
                 }
-                HorizontalLayout {
+                TitleLine {
                     x: (root.started ? 16px : 56px) + plate-swipe.shift;
                     width: parent.width - 2 * (root.started ? 16px : 56px);
+                    height: parent.height;
                     animate x { duration: plate-swipe.swiping ? 0ms : 200ms; }
-                    alignment: center;
-                    spacing: 6px;
-                    Text {
-                        text: Now.title != "" ? Now.title : Now.status;
-                        color: #ffffff99;
-                        font-family: "YS Music Headline";
-                        font-weight: 700;
-                        font-size: 17px;
-                        overflow: elide;
-                        vertical-alignment: center;
-                    }
-                    if Now.explicit: Image {
-                        y: (56px - 16px) / 2;
-                        width: 16px;
-                        height: 16px;
-                        source: root.icons.explicit;
-                        colorize: #ffffff99;
-                    }
+                    centered: true;
+                    text: Now.title != "" ? Now.title : Now.status;
+                    color: #ffffff99;
+                    font-family: "YS Music Headline";
+                    font-weight: 700;
+                    font-size: 17px;
+                    explicit: Now.explicit;
+                    icon: root.icons.explicit;
+                    icon-color: #ffffff99;
                 }
                 // Плашку листают вбок, как обложку в плеере: влево следующий трек, вправо предыдущий.
                 plate-swipe := SwipeGestureHandler {

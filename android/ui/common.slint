@@ -376,6 +376,52 @@ export component UncensorTag inherits Rectangle {
     }
 }
 
+/// Название и метка 18+ сразу за ним. Ширину названию задаём сами, а не раскладкой: в раскладке
+/// оно на телефоне иногда получало ширину многоточия и показывало одно «…». Замер текста нужен
+/// только чтобы поставить метку; ошибись он, метка встанет не там, а название останется целым.
+export component TitleLine {
+    in property <string> text;
+    in property <bool> explicit;
+    in property <image> icon;
+    in property <color> color: #fff;
+    in property <color> icon-color: #fff;
+    in property <length> font-size: 17px;
+    in property <int> font-weight: 400;
+    in property <string> font-family;
+    in property <length> gap: 6px;
+    in property <bool> centered;
+    /// Ширина того, что идёт после метки (ярлык «ОРИГИНАЛ» в списках), 0 — ничего.
+    in property <length> tail;
+    property <length> mark: root.explicit ? root.gap + 16px : 0px;
+    property <length> room: max(0px, root.width - root.mark - (root.tail > 0px ? root.gap + root.tail : 0px));
+    // Нулевой (или нечисловой) замер у непустого названия — сбой замера: метку тогда в конец строки.
+    property <length> used: label.preferred-width > 1px ? min(label.preferred-width, root.room) : root.text == "" ? 0px : root.room;
+    property <length> start: root.centered ? (root.room - root.used) / 2 : 0px;
+    /// Где кончаются название и метка: отсюда через gap ставят хвост.
+    out property <length> end: root.start + root.used + root.mark;
+    label := Text {
+        x: 0px;
+        width: root.room;
+        height: root.height;
+        text: root.text;
+        color: root.color;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        font-family: root.font-family;
+        overflow: elide;
+        vertical-alignment: center;
+        horizontal-alignment: root.centered ? center : left;
+    }
+    if root.explicit: Image {
+        x: root.start + root.used + root.gap;
+        y: (root.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        source: root.icon;
+        colorize: root.icon-color;
+    }
+}
+
 export component TrackRow inherits Rectangle {
     in property <Row> item;
     in property <color> fg: #fff;

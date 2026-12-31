@@ -1,19 +1,19 @@
 {
-  "version": 27,
-  "notes": "ВАЖНО: не нажимайте «Обновить». Эта версия подписана новым ключом, и поверх старой Android её не поставит.\n\nОдин раз сделайте так:\n1. Нажмите «Потом».\n2. В браузере откройте evonext.github.io/yatube-music и скачайте версию для Android.\n3. Удалите YaTube Music.\n4. Откройте скачанный файл и войдите заново. Лайки и плейлисты в аккаунте останутся.\n\nДальше обновления снова будут ставиться сами. Строка ниже осталась от старой версии, сейчас она неверна.",
+  "version": 28,
+  "notes": "Название трека в плеере больше не сжимается до «…».\n\nЕсли у вас версия 26 или старше, «Обновить» не нажимайте: Android не пустит новую подпись. Один раз сделайте так: нажмите «Потом», в браузере откройте evonext.github.io/yatube-music, скачайте версию для Android, удалите YaTube Music и откройте скачанный файл. Лайки и плейлисты в аккаунте останутся. Строка ниже для вас неверна.\n\nС версией 27 просто нажмите «Обновить».",
   "files": {
+    "android": {
+      "version": 28,
+      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-28/YaTube-Music-Android.apk",
+      "size": 12772989,
+      "sha256": "eecd594e423561de80d8627e3372f34399e11e2f38e090943e2c506993e5f1f6",
+      "signer": "0699f61e43873036b45a35b87f287102566ab8621512e3f82b8769782fa003d6"
+    },
     "windows": {
       "version": 27,
       "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-27/YaTube-Music.exe",
       "size": 30385152,
       "sha256": "b594764a855cd893999b82c4c0197b08754a9c392a402c4b58a4301ef37211a4"
-    },
-    "android": {
-      "version": 27,
-      "url": "https://raw.githubusercontent.com/evonext/yatube-music/files-27/YaTube-Music-Android.apk",
-      "size": 12768893,
-      "sha256": "df2b36bcabbdd6a1c22cb83f85314637ff18d6228c6cfa4751416e5dffa0e4a7",
-      "signer": "0699f61e43873036b45a35b87f287102566ab8621512e3f82b8769782fa003d6"
     },
     "androidtv": {
       "version": 22,

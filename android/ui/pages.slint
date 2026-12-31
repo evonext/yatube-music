@@ -1,7 +1,7 @@
 // Светлые страницы: каждая — список блоков, вид блока задаёт kind.
 
 import { ListView } from "std-widgets.slint";
-import { Icons, Now, Cover, T, UncensorTag, BarButton } from "common.slint";
+import { Icons, Now, Cover, T, UncensorTag, BarButton, TitleLine } from "common.slint";
 import { Prof } from "profile.slint";
 
 export struct PCard {
@@ -272,44 +272,38 @@ component TrackLine inherits Rectangle {
         border-radius: 4px;
         background: #ffdb4d;
     }
-    HorizontalLayout {
+    title := TitleLine {
         x: root.left + 64px;
         y: root.item.subtitle == "" ? 27px : 16px;
         width: root.width - root.left - 64px - 48px;
         height: 22px;
-        spacing: 4px;
-        alignment: start;
+        gap: 4px;
+        text: root.item.title;
+        color: T.fg;
+        font-size: 17px;
+        font-weight: 500;
+        explicit: root.item.explicit;
+        icon: root.icons.explicit;
+        icon-color: T.fg.with-alpha(0.50);
+        tail: root.item.uncensored && root.plain ? 60px : 0px;
+    }
+    // В строках без обложки (треки альбома) метка стоит рядом с названием.
+    if root.item.uncensored && root.plain: Rectangle {
+        x: title.x + title.end + 4px;
+        y: title.y + 3px;
+        width: 60px;
+        height: 16px;
+        border-radius: 4px;
+        background: #16a34a;
         Text {
-            text: root.item.title;
-            color: T.fg;
-            font-size: 17px;
-            font-weight: 500;
-            overflow: elide;
-        }
-        if root.item.explicit: Image {
-            y: 3px;
-            width: 16px;
-            height: 16px;
-            source: root.icons.explicit;
-            colorize: T.fg.with-alpha(0.50);
-        }
-        // В строках без обложки (треки альбома) метка стоит рядом с названием.
-        if root.item.uncensored && root.plain: Rectangle {
-            y: 3px;
-            width: 60px;
-            height: 16px;
-            border-radius: 4px;
-            background: #16a34a;
-            Text {
-                width: parent.width;
-                height: parent.height;
-                text: "ОРИГИНАЛ";
-                color: #fff;
-                font-size: 9px;
-                font-weight: 800;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
+            width: parent.width;
+            height: parent.height;
+            text: "ОРИГИНАЛ";
+            color: #fff;
+            font-size: 9px;
+            font-weight: 800;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
     Text {
